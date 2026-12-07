@@ -17,7 +17,7 @@ Release 工作流配置的分发材料包括：
 - `zotero-paralens-<版本>-source.tar.gz.sha256`：源码附件的校验值；
 - `zotero-paralens-<版本>-source.json`：版本、标签及提交哈希。
 
-源码附件保留 TypeScript/Python 源码、资源、构建与安装脚本、npm 锁文件、
+源码附件保留 TypeScript/Python 源码、资源、构建与安装脚本、npm 和 uv 锁文件、
 许可文本和本说明，而不是只提供编译后的 JavaScript。它不包含本机 `.env`、
 凭据、Zotero profile、Git 历史、node_modules、.venv 或私有翻译样本。
 
@@ -62,7 +62,8 @@ npm run verify:licenses
 
 - 本仓库中的 editable worker / adapter 源码位于 `backend/`。
 - BabelDOC 对应源码见其 `v0.8.1` 标签，地址列于第三方声明。
-- Python 间接依赖没有固定和完成全面审查；单一 BabelDOC 版本不是完整锁文件。
+- 从源码开发时，`uv sync --locked --project backend` 使用仓库中的 `backend/uv.lock`。
+  插件安装时在用户 profile 中解析依赖。Python 间接依赖的许可仍需逐项审查。
 - 如果交付 .venv、wheel 集合、离线安装包或服务端部署，必须另外审查实际解析的
   依赖及原生库，提供适用的许可、对应源码和安装/修改说明。
 - 修改 AGPL 软件并提供网络服务时，应按实际适用的 AGPL 条款提供源码入口；

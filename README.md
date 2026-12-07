@@ -1,6 +1,7 @@
 # ParaLens — Zotero PDF 全文翻译与双语对照
 
 [![Zotero](https://img.shields.io/badge/Zotero-10-green?style=flat-square&logo=zotero&logoColor=CC2936)](https://www.zotero.org)
+[![Zotero Plugins grade](https://zoteroplugins.org/badge/zotero-paralens.svg)](https://zoteroplugins.org/p/zotero-paralens)
 [![开发状态](https://img.shields.io/badge/Status-Prototype-orange?style=flat-square)](#已知限制)
 [![使用 Zotero 插件模板](https://img.shields.io/badge/Using-Zotero%20Plugin%20Template-blue?style=flat-square&logo=github)](https://github.com/windingwind/zotero-plugin-template)
 ![Downloads release](https://img.shields.io/github/downloads/bulletproof-system/zotero-paralens/total?color=yellow)

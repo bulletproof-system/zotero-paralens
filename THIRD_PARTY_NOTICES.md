@@ -51,9 +51,9 @@ ParaLens files are covered by the project's AGPL license.
   https://pymupdf.readthedocs.io/en/latest/about.html.
 - The open-source route must observe the upstream AGPL requirements. A commercial
   exception is not granted by this repository.
-- Only BabelDOC itself is currently pinned. No reviewed Python `uv.lock` is
-  included, so transitive versions, platform-specific wheels and their notices
-  are **not a fully audited or reproducible dependency inventory**.
+- `backend/uv.lock` pins Python dependencies for source checkouts. The Zotero
+  installer resolves dependencies in the user profile. A full license review of
+  transitive packages, platform-specific wheels and their notices is pending.
 - Before shipping a Python environment or offline installer, record the actual
   versions, inspect each distribution's license and bundled native components,
   and include the needed notices and corresponding-source provisions.
