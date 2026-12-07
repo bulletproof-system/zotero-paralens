@@ -17,8 +17,10 @@
   </hbox>
   <html:p id="paralens-uv-status" role="status"></html:p>
   <hbox align="center">
-    <html:label for="paralens-backend" data-l10n-id="pref-backend"></html:label>
-    <html:select id="paralens-backend"></html:select>
+    <label control="paralens-backend" data-l10n-id="pref-backend"></label>
+    <menulist id="paralens-backend" native="true">
+      <menupopup></menupopup>
+    </menulist>
     <html:button
       id="paralens-backend-install"
       type="button"
@@ -48,32 +50,35 @@
   <html:p id="paralens-backend-status" role="status"></html:p>
   <html:p data-l10n-id="pref-backend-note"></html:p>
   <hbox align="center">
-    <html:label
-      for="paralens-source-language"
+    <label
+      control="paralens-source-language"
       data-l10n-id="pref-source-language"
-    ></html:label>
-    <html:select id="paralens-source-language">
-      <html:option value="en">English</html:option>
-      <html:option value="zh">简体中文</html:option>
-    </html:select>
+    ></label>
+    <menulist id="paralens-source-language" native="true">
+      <menupopup>
+        <menuitem value="en" label="English" />
+        <menuitem value="zh" label="简体中文" />
+      </menupopup>
+    </menulist>
   </hbox>
   <hbox align="center">
-    <html:label
-      for="paralens-target-language"
+    <label
+      control="paralens-target-language"
       data-l10n-id="pref-target-language"
-    ></html:label>
-    <html:select id="paralens-target-language">
-      <html:option value="zh">简体中文</html:option>
-      <html:option value="en">English</html:option>
-    </html:select>
+    ></label>
+    <menulist id="paralens-target-language" native="true">
+      <menupopup>
+        <menuitem value="zh" label="简体中文" />
+        <menuitem value="en" label="English" />
+      </menupopup>
+    </menulist>
   </hbox>
   <separator class="thin" />
   <hbox align="center">
-    <html:label
-      for="paralens-provider"
-      data-l10n-id="pref-provider"
-    ></html:label>
-    <html:select id="paralens-provider"></html:select>
+    <label control="paralens-provider" data-l10n-id="pref-provider"></label>
+    <menulist id="paralens-provider" native="true">
+      <menupopup></menupopup>
+    </menulist>
   </hbox>
   <hbox align="center">
     <html:label for="paralens-model" data-l10n-id="pref-model"></html:label>

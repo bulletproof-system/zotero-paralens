@@ -40,7 +40,7 @@ export async function registerPrefsScripts(win: Window): Promise<void> {
   const doc = win.document;
   const select = doc.getElementById(
     "paralens-provider",
-  ) as HTMLSelectElement | null;
+  ) as XULMenuListElement | null;
   const model = doc.getElementById("paralens-model") as HTMLInputElement | null;
   const base = doc.getElementById(
     "paralens-base-url",
@@ -66,13 +66,13 @@ export async function registerPrefsScripts(win: Window): Promise<void> {
   ) as HTMLButtonElement | null;
   const sourceLanguage = doc.getElementById(
     "paralens-source-language",
-  ) as HTMLSelectElement | null;
+  ) as XULMenuListElement | null;
   const targetLanguage = doc.getElementById(
     "paralens-target-language",
-  ) as HTMLSelectElement | null;
+  ) as XULMenuListElement | null;
   const backendSelect = doc.getElementById(
     "paralens-backend",
-  ) as HTMLSelectElement | null;
+  ) as XULMenuListElement | null;
   const backendInstall = doc.getElementById(
     "paralens-backend-install",
   ) as HTMLButtonElement | null;
@@ -114,24 +114,10 @@ export async function registerPrefsScripts(win: Window): Promise<void> {
   // The groupbox load event may occur again: do not bind duplicate listeners.
   if (select.dataset.paralensBound === "1") return;
   select.dataset.paralensBound = "1";
-  for (const provider of PROVIDERS) {
-    const option = doc.createElementNS(
-      "http://www.w3.org/1999/xhtml",
-      "option",
-    ) as HTMLOptionElement;
-    option.value = provider.id;
-    option.textContent = provider.name;
-    select.appendChild(option);
-  }
-  for (const backend of BACKENDS) {
-    const option = doc.createElementNS(
-      "http://www.w3.org/1999/xhtml",
-      "option",
-    ) as HTMLOptionElement;
-    option.value = backend.id;
-    option.textContent = backend.name;
-    backendSelect.appendChild(option);
-  }
+  for (const provider of PROVIDERS)
+    select.appendItem(provider.name, provider.id);
+  for (const backend of BACKENDS)
+    backendSelect.appendItem(backend.name, backend.id);
   backendSelect.value = resolveBackend(getPref("backend") || "babeldoc").id;
   select.value = getProvider(getPref("provider") || "openai").id;
   model.value = getPref("model") || getProvider(select.value).suggestedModel;
@@ -329,7 +315,7 @@ export async function registerPrefsScripts(win: Window): Promise<void> {
   const notifyBackendStateChanged = () => {
     for (const listener of backendSettingsListeners) listener(doc);
   };
-  backendSelect.addEventListener("change", () => {
+  backendSelect.addEventListener("command", () => {
     void showBackend();
   });
   backendCheckButton?.addEventListener("click", () => {
@@ -491,7 +477,7 @@ export async function registerPrefsScripts(win: Window): Promise<void> {
   showProvider();
   void showBackend();
 
-  select.addEventListener("change", () => {
+  select.addEventListener("command", () => {
     model.value = getProvider(select.value).suggestedModel;
     key.value = "";
     showProvider();

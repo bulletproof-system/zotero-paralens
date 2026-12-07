@@ -179,18 +179,95 @@ describe("ParaLens uv startup", function () {
     }
   });
 
+  it("opens all four settings menus by mouse and saves the selected values", async function () {
+    const pane = Zotero.PreferencePanes.pluginPanes.find(
+      (p) => p.pluginID === config.addonID,
+    );
+    const win = Zotero.Utilities.Internal.openPreferences(pane!.id!) as Window;
+    const old = {
+      provider: getPref("provider"),
+      model: getPref("model"),
+      sourceLanguage: getPref("sourceLanguage"),
+      targetLanguage: getPref("targetLanguage"),
+    };
+    try {
+      for (
+        let i = 0;
+        i < 50 &&
+        !win.document
+          .getElementById("paralens-provider")
+          ?.getAttribute("data-paralens-bound");
+        i++
+      )
+        await Zotero.Promise.delay(100);
+      const doc = win.document;
+      win.focus();
+      for (const [id, value] of [
+        ["paralens-backend", "babeldoc"],
+        ["paralens-source-language", "zh"],
+        ["paralens-target-language", "en"],
+        ["paralens-provider", "deepseek"],
+      ]) {
+        const menu = doc.getElementById(id) as XULMenuListElement;
+        assert.isNotNull(menu, `${id} is mounted`);
+        menu.scrollIntoView({ block: "center", behavior: "instant" });
+        const rect = menu.getBoundingClientRect();
+        for (const event of ["mousedown", "mouseup"]) {
+          win.windowUtils.sendMouseEvent(
+            event,
+            rect.x + rect.width / 2,
+            rect.y + rect.height / 2,
+            0,
+            1,
+            0,
+          );
+        }
+        const popup = menu.querySelector<XULMenuPopupElement>("menupopup");
+        for (let i = 0; i < 40 && popup?.state !== "open"; i++)
+          await Zotero.Promise.delay(50);
+        assert.isTrue(
+          popup?.state === "open",
+          `${id} must open on mouse click`,
+        );
+        const item = popup!.querySelector(`menuitem[value="${value}"]`)!;
+        popup!.activateItem(item);
+        for (let i = 0; i < 40 && popup!.state !== "closed"; i++)
+          await Zotero.Promise.delay(50);
+        assert.equal(menu.value, value);
+      }
+      assert.equal(
+        (doc.getElementById("paralens-model") as HTMLInputElement).value,
+        "deepseek-flash",
+      );
+      (doc.getElementById("paralens-save") as HTMLButtonElement).click();
+      for (
+        let i = 0;
+        i < 50 && !doc.getElementById("paralens-save-status")?.textContent;
+        i++
+      )
+        await Zotero.Promise.delay(100);
+      assert.equal(getPref("sourceLanguage"), "zh");
+      assert.equal(getPref("targetLanguage"), "en");
+      assert.equal(getPref("provider"), "deepseek");
+    } finally {
+      for (const key of Object.keys(old) as (keyof typeof old)[])
+        setPref(key, old[key]);
+      win.close();
+    }
+  });
+
   it("offers OpenCode Zen and Go with fixed endpoints and Chat Completions guidance", async function () {
     const pane = Zotero.PreferencePanes.pluginPanes.find(
       (p) => p.pluginID === config.addonID,
     );
     const win = Zotero.Utilities.Internal.openPreferences(pane!.id!)!;
     try {
-      let provider: HTMLSelectElement | null = null;
+      let provider: XULMenuListElement | null = null;
       for (let i = 0; i < 40; i++) {
         provider = win.document.getElementById(
           "paralens-provider",
-        ) as HTMLSelectElement | null;
-        if (provider?.options.length) break;
+        ) as XULMenuListElement | null;
+        if (provider?.itemCount) break;
         await Zotero.Promise.delay(100);
       }
       assert.isNotNull(provider);
@@ -207,27 +284,20 @@ describe("ParaLens uv startup", function () {
         ["opencode", "https://opencode.ai/zen/v1"],
         ["opencode-go", "https://opencode.ai/zen/go/v1"],
       ]) {
-        assert.isTrue(
-          Array.from(provider!.options).some((option) => option.value === id),
+        const item = provider!.querySelector<XULMenuItemElement>(
+          `menuitem[value="${id}"]`,
         );
-        provider!.value = id;
-        provider!.dispatchEvent(
-          new (win as Window & { Event: typeof Event }).Event("change", {
-            bubbles: true,
-          }),
-        );
+        assert.isNotNull(item);
+        item!.doCommand();
         assert.equal(base.value, endpoint);
         assert.isTrue(base.readOnly);
         assert.equal(model.value, "");
         assert.isFalse(note.hidden);
         assert.include(note.textContent!, "Chat Completions");
       }
-      provider!.value = "openai";
-      provider!.dispatchEvent(
-        new (win as Window & { Event: typeof Event }).Event("change", {
-          bubbles: true,
-        }),
-      );
+      provider!
+        .querySelector<XULMenuItemElement>('menuitem[value="openai"]')!
+        .doCommand();
       assert.isTrue(note.hidden);
     } finally {
       win.close();
@@ -245,13 +315,13 @@ describe("ParaLens uv startup", function () {
       for (let i = 0; i < 40; i++) {
         const select = win!.document.getElementById(
           "paralens-provider",
-        ) as HTMLSelectElement | null;
-        if (select?.options.length) {
-          assert.isAbove(select.options.length, 2);
+        ) as XULMenuListElement | null;
+        if (select?.itemCount) {
+          assert.isAbove(select.itemCount, 2);
           assert.isNotNull(win!.document.getElementById("paralens-uv-status"));
           const backend = win!.document.getElementById(
             "paralens-backend",
-          ) as HTMLSelectElement;
+          ) as XULMenuListElement;
           const install = win!.document.getElementById(
             "paralens-backend-install",
           ) as HTMLButtonElement;
@@ -275,7 +345,9 @@ describe("ParaLens uv startup", function () {
           assert.equal(qps.max, "10");
           assert.equal(backend.value, "babeldoc");
           assert.deepEqual(
-            Array.from(backend.options, (option) => option.value),
+            Array.from(backend.querySelectorAll("menuitem"), (item) =>
+              item.getAttribute("value"),
+            ),
             ["babeldoc"],
           );
           const project = (
@@ -512,27 +584,23 @@ describe("ParaLens uv startup", function () {
       );
       const provider = win!.document.getElementById(
         "paralens-provider",
-      ) as HTMLSelectElement;
+      ) as XULMenuListElement;
       const originalProvider = provider.value;
       provider.focus();
-      provider.value = "deepseek";
-      provider.dispatchEvent(
-        new (win as Window & { Event: typeof Event }).Event("change", {
-          bubbles: true,
-        }),
-      );
+      provider
+        .querySelector<XULMenuItemElement>('menuitem[value="deepseek"]')!
+        .doCommand();
       assert.equal(
         (win!.document.getElementById("paralens-model") as HTMLInputElement)
           .value,
         "deepseek-flash",
       );
       assert.equal(win!.document.activeElement, provider);
-      provider.value = originalProvider;
-      provider.dispatchEvent(
-        new (win as Window & { Event: typeof Event }).Event("change", {
-          bubbles: true,
-        }),
-      );
+      provider
+        .querySelector<XULMenuItemElement>(
+          `menuitem[value="${originalProvider}"]`,
+        )!
+        .doCommand();
       const syncArgs = (await IOUtils.readUTF8(record)).trim().split(/\r?\n/);
       assert.deepEqual(syncArgs, [
         "sync",
@@ -547,7 +615,7 @@ describe("ParaLens uv startup", function () {
       );
       assert.isFalse(button()!.disabled);
       assert.isFalse(
-        (win!.document.getElementById("paralens-backend") as HTMLSelectElement)
+        (win!.document.getElementById("paralens-backend") as XULMenuListElement)
           .disabled,
       );
       assert.equal(instance.data.backendProjectDir, installedDir);

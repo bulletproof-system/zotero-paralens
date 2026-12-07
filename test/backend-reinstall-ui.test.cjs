@@ -107,7 +107,7 @@ async function fixture(existing) {
         hidden: false,
         textContent: "",
         events: {},
-        appendChild() {},
+        appendItem() {},
         addEventListener(name, callback) {
           this.events[name] = callback;
         },
@@ -125,7 +125,6 @@ async function fixture(existing) {
   };
   const document = {
     getElementById: element,
-    createElementNS: () => ({}),
     activeElement: null,
   };
   const window = {
