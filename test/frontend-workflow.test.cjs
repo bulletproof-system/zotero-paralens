@@ -165,13 +165,16 @@ test("one selected PDF -> import translation -> bind/persist mapping -> open nat
   global.addon = {
     data: { backendProjectDir: profile, uv: { available: true }, alive: true },
   };
-  global.Services = { appinfo: { OS: "WINNT" } };
-  await fs.mkdir(path.join(profile, ".venv", "Scripts"), { recursive: true });
-  await fs.writeFile(path.join(profile, ".venv", "pyvenv.cfg"), "home = test");
-  await fs.writeFile(
-    path.join(profile, ".venv", "Scripts", "python.exe"),
-    "test stub",
+  const isWindows = process.platform === "win32";
+  global.Services = { appinfo: { OS: isWindows ? "WINNT" : os.type() } };
+  const pythonPath = path.join(
+    profile,
+    ".venv",
+    isWindows ? "Scripts/python.exe" : "bin/python",
   );
+  await fs.mkdir(path.dirname(pythonPath), { recursive: true });
+  await fs.writeFile(path.join(profile, ".venv", "pyvenv.cfg"), "home = test");
+  await fs.writeFile(pythonPath, "test stub");
   global.Zotero = {
     getMainWindow: () => ({ confirm: () => true }),
     Prefs: {
@@ -282,7 +285,7 @@ test("one selected PDF -> import translation -> bind/persist mapping -> open nat
     );
     assert.equal(globalThis.__requests.length, 0);
     Zotero.Utilities.Internal.exec = originalExec;
-    const uvPath = path.join(profile, "uv.exe");
+    const uvPath = path.join(profile, isWindows ? "uv.exe" : "uv");
     await fs.writeFile(uvPath, "test stub");
     global.Services.env = { get: (name) => (name === "PATH" ? profile : "") };
     global.addon.data.uv = { available: false };
