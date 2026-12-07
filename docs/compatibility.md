@@ -8,7 +8,7 @@ ParaLens 为技术原型。Windows / Zotero 10.0.3 是本机隔离 GUI 测试环
 | ----------------- | ---------------------------------------------------- |
 | JavaScript 工具链 | Node.js ≥ 22.13，npm；版本约束见 `package.json`      |
 | Python worker     | Python ≥ 3.12、< 3.13，通过 uv 安装和运行            |
-| 翻译后端          | BabelDOC 0.6.4，模型和字体由后端按需获取             |
+| 翻译后端          | BabelDOC 0.8.1，模型和字体由后端按需获取             |
 | 阅读界面          | 两个 Zotero 原生 Reader，使用其内置 PDF.js           |
 | 翻译接口          | OpenAI 兼容 Chat Completions；用户自行配置服务与权限 |
 

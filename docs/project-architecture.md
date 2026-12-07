@@ -51,6 +51,6 @@ ParaLens 是 Zotero 插件：本机 Python/BabelDOC worker 生成单语译文 PD
 
 ## 工程与能力边界
 
-构建配置见 `package.json` 和 `zotero-plugin.config.ts`；Python 项目要求 Python 3.12 并固定 `babeldoc==0.6.4`。构建将后端源码和许可材料同步到 XPI。
+构建配置见 `package.json` 和 `zotero-plugin.config.ts`；Python 项目要求 Python 3.12 并固定 `babeldoc==0.8.1`。构建将后端源码和许可材料同步到 XPI。
 
 文档与注释遵循 [AGENT.md](../AGENT.md)，仅描述已确认的当前行为。兼容性和测试范围见[兼容性说明](compatibility.md)；安装与测试操作见[后端设置指南](backend-setup.md)和[开发指南](../doc/development.md)。

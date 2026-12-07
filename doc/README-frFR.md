@@ -1,6 +1,6 @@
 # ParaLens — Traduction PDF et lecture bilingue dans Zotero
 
-ParaLens traduit les PDF avec un worker Python local utilisant BabelDOC 0.6.4, puis ouvre l’original et la traduction dans deux lecteurs natifs de Zotero. Le survol et le clic mettent en évidence les zones dont la correspondance est vérifiable. Le PDF original est conservé.
+ParaLens traduit les PDF avec un worker Python local utilisant BabelDOC 0.8.1, puis ouvre l’original et la traduction dans deux lecteurs natifs de Zotero. Le survol et le clic mettent en évidence les zones dont la correspondance est vérifiable. Le PDF original est conservé.
 
 Le projet est un prototype technique. L’environnement de test GUI local est Windows avec Zotero 10.0.3 ; les autres plateformes et Zotero 7–9 ne disposent pas d’une validation complète. La traduction nécessite un service API configuré par l’utilisateur et peut être facturée.
 

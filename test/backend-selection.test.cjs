@@ -77,7 +77,7 @@ test("install button only hides for a runnable venv with the pinned BabelDOC ver
   assert.equal(calls.length, 1);
   assert.equal(calls[0].binary, winPython);
   assert.equal(calls[0].args[0], "-c");
-  assert.match(calls[0].args[1], /babeldoc.*0\.6\.4/);
+  assert.match(calls[0].args[1], /babeldoc.*0\.8\.1/);
   assert(
     !calls[0].args[1].includes("high_level"),
     "Translation readiness keeps the lightweight version probe",
@@ -90,8 +90,8 @@ test("install button only hides for a runnable venv with the pinned BabelDOC ver
     "pymupdf",
     "DocLayoutModel",
     "do_translate",
-    "PDFCreater",
-    "ILTranslatorLLMOnly",
+    "zstandard",
+    "stage_capture_enabled",
   ])
     assert(calls[1].args[1].includes(module));
   assert(!calls[1].args[1].includes("load_onnx("));

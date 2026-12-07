@@ -2,7 +2,7 @@
 name = "paralens-worker"
 version = "0.0.0"
 requires-python = ">=3.12,<3.13"
-dependencies = ["babeldoc==0.6.4"]
+dependencies = ["babeldoc==0.8.1", "zstandard>=0.23,<1"]
 
 [tool.uv]
 package = false

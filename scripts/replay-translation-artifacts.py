@@ -21,17 +21,20 @@ def main():
     parser.add_argument("--job", required=True, type=Path, help="Stopped job containing saved output and IL")
     options = parser.parse_args()
     job = options.job.resolve(strict=True)
-    before_candidates = list(job.glob("babeldoc-*/*/styles_and_formulas.json"))
-    # Some BabelDOC working paths have no additional input-name directory.
-    if not before_candidates:
-        before_candidates = list(job.glob("babeldoc-*/styles_and_formulas.json"))
+    before_candidates = [path for name in ("styles.json.zst", "styles_and_formulas.json")
+                         for folder in job.glob("babeldoc-*") for path in folder.rglob(name)]
     outputs = list(job.glob("output-*/*.mono.pdf"))
     if len(before_candidates) != 1 or len(outputs) != 1:
         parser.error("Expected exactly one saved IL set and one monolingual PDF")
     before = before_candidates[0]
     source = before.with_name("input.pdf")
-    middle = before.with_name("il_translated.json")
-    after = before.with_name("typsetting.json")
+    native = before.suffix == ".zst"
+    middle = before.with_name("translation.json.zst" if native else "il_translated.json")
+    after = before.with_name("typesetting.json.zst" if native else "typsetting.json")
+    # Report the runtime that generated the artifacts, including jobs from older plugins.
+    metadata = job / "diagnostics.json"
+    runtime = json.loads(metadata.read_text(encoding="utf-8")).get("runtime", {}) if metadata.exists() else {}
+    backend_version = runtime.get("babeldoc") or "unknown"
     for path in (source, before, middle, after, outputs[0]):
         if not path.is_file():
             parser.error("Required replay artifact is unavailable")
@@ -39,7 +42,7 @@ def main():
     diagnostics = {}
     start = time.perf_counter()
     try:
-        finalize_translation(source, outputs[0], before, middle, after, output, diagnostics)
+        finalize_translation(source, outputs[0], before, middle, after, output, diagnostics, backend_version=backend_version)
     except Exception as error:
         status = safe_job_error(error, diagnostics.get("stage"))
         atomic_json(output / "error.json", status)

@@ -1,6 +1,5 @@
 """Bounded repair regressions: synthetic paragraphs, local/mock API only."""
 import asyncio
-import copy
 import json
 import sys
 import tempfile
@@ -8,7 +7,6 @@ import threading
 import types
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import worker
@@ -22,124 +20,75 @@ def response(content):
         message=types.SimpleNamespace(content=content), finish_reason="stop")])
 
 
-def paragraphs(count=1):
-    values = [types.SimpleNamespace(unicode=PROSE, visible=PROSE) for _ in range(count)]
-    page = types.SimpleNamespace(pdf_paragraph=values, pdf_font=[], pdf_xobject=[])
-    return values, types.SimpleNamespace(page=[page]), {id(p): PROSE for p in values}
-
-
-def engine(translate, post=None):
-    def apply(paragraph, tracker, prepared, result):
-        paragraph.unicode = result
-        paragraph.visible = result
-    return types.SimpleNamespace(
-        translation_config=types.SimpleNamespace(lang_in="en", lang_out="zh"),
-        il_translator=types.SimpleNamespace(
-            pre_translate_paragraph=lambda p, *args: (p.unicode, object()),
-            generate_prompt_for_llm=lambda text, *args: text,
-            post_translate_paragraph=post or apply),
-        translate_engine=types.SimpleNamespace(llm_translate=translate))
-
-
 class RepairTests(unittest.TestCase):
-    def test_english_echo_retries_once_with_stronger_prompt_then_commits(self):
-        values, docs, sources = paragraphs()
-        calls = []
-        def translate(prompt, **kwargs):
-            calls.append(prompt)
-            return PROSE if len(calls) == 1 else CHINESE
-        with tempfile.TemporaryDirectory() as folder, patch(
-                "babeldoc.format.pdf.document_il.utils.layout_helper.get_paragraph_unicode",
-                side_effect=lambda p: p.visible):
-            stats = worker.repair_untranslated(engine(translate), docs, Path(folder), threading.Event(), sources)
-            self.assertEqual(stats["attempts"], 2)
-            self.assertEqual(stats["repaired"], 1)
-            self.assertEqual(stats["remaining"], 0)
-            self.assertEqual(values[0].visible, CHINESE)
-            self.assertIn("Simplified Chinese", calls[0])
-            self.assertIn("previous repair was incomplete", calls[1])
-            self.assertNotIn(PROSE, (Path(folder) / "translation-quality.json").read_text())
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.job = Path(folder.name)
+        self.stats = {"repaired": 0, "attempts": 0}
+        self.cancel = threading.Event()
+        self.calls = []
 
-    def test_rejected_parse_does_not_overwrite_the_previous_usable_paragraph(self):
-        values, docs, sources = paragraphs()
-        values[0].unicode = values[0].visible = "已译部分。" + PROSE
-        before = copy.deepcopy(values[0].__dict__)
-        calls = []
-        def translate(*args, **kwargs):
-            calls.append(1)
+    def provider(self, responses):
+        def translate(prompt, **kwargs):
+            self.calls.append(prompt)
+            result = next(responses)
+            if isinstance(result, Exception): raise result
+            if callable(result): return result()
+            return result
+        translator = types.SimpleNamespace(llm_translate=translate)
+        worker.install_paragraph_repair(translator, self.job, self.cancel, self.stats)
+        return translator.llm_translate
+
+    def test_english_echo_retries_once_then_commits_single_fallback(self):
+        translate = self.provider(iter([PROSE, PROSE, CHINESE]))
+        self.assertEqual(translate("role\nNow translate the following text:\n\n" + PROSE), CHINESE)
+        self.assertEqual(self.stats, {"repaired": 1, "attempts": 2})
+        self.assertIn("previous repair was incomplete", self.calls[-1])
+
+    def test_batch_repairs_only_pending_ids_and_preserves_formula_and_style(self):
+        source = "<style id='2'>" + PROSE + "</style>{v1}"
+        prompt = "role\n## Here is the input:\n\n" + json.dumps([
+            dict(id=0, input=source, layout_label="text"), dict(id=1, input=PROSE, layout_label="title")])
+        good = "<style id='2'>" + CHINESE + "</style>{v1}"
+        outputs = [dict(id=1, output=CHINESE), dict(id=0, output=source)]
+        translate = self.provider(iter([json.dumps(outputs), CHINESE, good]))
+        self.assertEqual(json.loads(translate(prompt)), [outputs[0], dict(id=0, output=good)])
+        self.assertEqual(self.stats, {"repaired": 1, "attempts": 2})
+        self.assertIn(source, self.calls[-1])
+
+    def test_ambiguous_batch_ids_cannot_trigger_repairs(self):
+        rows = [dict(id=i, input=PROSE, layout_label="text") for i in (0, 1)]
+        prompt = "role\n## Here is the input:\n\n" + json.dumps(rows)
+        reply = json.dumps([dict(id=0, output=PROSE)] * 2)
+        self.assertEqual(self.provider(iter([reply]))(prompt), reply)
+        self.assertEqual(len(self.calls), 1)
+
+    def test_rejected_repairs_preserve_previous_usable_reply(self):
+        source = PROSE + "{v1}"
+        previous = CHINESE + source
+        translate = self.provider(iter([previous, CHINESE, CHINESE + "{v2}"]))
+        self.assertEqual(translate("role\nNow translate the following text:\n\n" + source), previous)
+        self.assertEqual(self.stats, {"repaired": 0, "attempts": 2})
+
+    def test_cancel_during_repair_discards_reply_and_stops_new_requests(self):
+        def cancel():
+            self.cancel.set()
             return CHINESE
-        def broken_post(p, tracker, prepared, result):
-            p.unicode = p.visible = "错误补译。" + PROSE
-            p.extra_mutation = True
-        with tempfile.TemporaryDirectory() as folder, patch(
-                "babeldoc.format.pdf.document_il.utils.layout_helper.get_paragraph_unicode",
-                side_effect=lambda p: p.visible):
-            with self.assertRaises(worker.IncompleteTranslationError) as caught:
-                worker.repair_untranslated(engine(translate, broken_post), docs, Path(folder), threading.Event(), sources)
-            self.assertEqual(values[0].__dict__, before)
-            self.assertEqual(len(calls), 2)
-            status = worker.safe_job_error(caught.exception, "translation")
-            self.assertEqual(status["code"], "translation_untranslated")
-            self.assertEqual(status["quality"]["incomplete_compositions"], 1)
+        translate = self.provider(iter([PROSE, cancel]))
+        with self.assertRaises(asyncio.CancelledError):
+            translate("role\nNow translate the following text:\n\n" + PROSE)
+        self.assertEqual(self.stats, {"repaired": 0, "attempts": 1})
 
-    def test_progress_advances_and_counts_completed_paragraphs(self):
-        values, docs, sources = paragraphs(3)
-        updates = []
-        original = worker.atomic_json
-        def write(path, value):
-            if path.name == "progress.json": updates.append(value)
-            original(path, value)
-        with tempfile.TemporaryDirectory() as folder, patch.object(worker, "atomic_json", side_effect=write), patch(
-                "babeldoc.format.pdf.document_il.utils.layout_helper.get_paragraph_unicode",
-                side_effect=lambda p: p.visible):
-            stats = worker.repair_untranslated(engine(lambda *args, **kwargs: CHINESE), docs, Path(folder), threading.Event(), sources)
-            self.assertEqual(stats["repaired"], 3)
-            self.assertEqual(updates[0]["percent"], 75)
-            self.assertEqual(updates[-1]["percent"], 80)
-            self.assertEqual(updates[-1]["completed"], 3)
-            self.assertTrue(all(b["percent"] >= a["percent"] for a, b in zip(updates, updates[1:])))
-            self.assertIn("第 2/3 段", updates[2]["stage"])
+    def test_empty_repair_is_bounded_and_a_recovered_reply_is_used(self):
+        translate = self.provider(iter([PROSE, worker.IncompleteTranslationError("empty"), CHINESE]))
+        self.assertEqual(translate("role\nNow translate the following text:\n\n" + PROSE), CHINESE)
+        self.assertEqual(self.stats, {"repaired": 1, "attempts": 2})
 
-    def test_cancellation_after_reply_does_not_commit_or_start_the_next_request(self):
-        values, docs, sources = paragraphs(2)
-        cancellation = threading.Event()
-        calls = []
-        with tempfile.TemporaryDirectory() as folder, patch(
-                "babeldoc.format.pdf.document_il.utils.layout_helper.get_paragraph_unicode",
-                side_effect=lambda p: p.visible):
-            job = Path(folder)
-            def translate(*args, **kwargs):
-                calls.append(1)
-                (job / "cancel").touch()
-                cancellation.set()
-                return CHINESE
-            with self.assertRaises(asyncio.CancelledError):
-                worker.repair_untranslated(engine(translate), docs, job, cancellation, sources)
-            self.assertEqual(len(calls), 1)
-            self.assertEqual(values[0].visible, PROSE)
-            self.assertEqual(json.loads((job / "translation-quality.json").read_text())["remaining"], 2)
-
-    def test_empty_repair_has_two_actual_requests_not_nested_retry_loops(self):
-        values, docs, sources = paragraphs()
-        calls = []
-        def create(**options):
-            calls.append(options)
-            return response(None)
-        translator = types.SimpleNamespace(client=types.SimpleNamespace(
-            chat=types.SimpleNamespace(completions=types.SimpleNamespace(create=create))))
-        worker.guard_api_response(translator, threading.Event())
-        def translate(prompt, **kwargs):
-            return translator.client.chat.completions.create(messages=[{"role": "user", "content": prompt}]).choices[0].message.content
-        with tempfile.TemporaryDirectory() as folder, patch(
-                "babeldoc.format.pdf.document_il.utils.layout_helper.get_paragraph_unicode",
-                side_effect=lambda p: p.visible):
-            with self.assertRaises(worker.IncompleteTranslationError) as caught:
-                worker.repair_untranslated(engine(translate), docs, Path(folder), threading.Event(), sources)
-            self.assertEqual(caught.exception.quality["response_incomplete"], 1)
-        self.assertEqual(len(calls), 2)
-        self.assertEqual([c["max_tokens"] for c in calls], [8192, 16384])
-        self.assertTrue(all(c["timeout"] == worker.REPAIR_TIMEOUT_SECONDS for c in calls))
-        self.assertIsNone(getattr(worker._repair_request, "attempt", None))
+    def test_failed_repair_keeps_the_initial_reply(self):
+        translate = self.provider(iter([PROSE, worker.ProviderJobError({"code": "api_auth"})]))
+        self.assertEqual(translate("role\nNow translate the following text:\n\n" + PROSE), PROSE)
+        self.assertEqual(self.stats, {"repaired": 0, "attempts": 1})
 
     def test_real_sdk_repair_rate_limit_and_server_errors_do_not_retry(self):
         import httpx
@@ -168,30 +117,6 @@ class RepairTests(unittest.TestCase):
                     if status == 429:
                         self.assertEqual(worker.safe_job_error(caught.exception, "translation")["code"], "api_rate_limit")
                         self.assertNotIn("PRIVATE", str(caught.exception))
-
-    def test_recovered_empty_reply_does_not_leave_a_stale_partial_warning(self):
-        values, docs, sources = paragraphs()
-        calls = []
-        def create(**options):
-            calls.append(options)
-            return response(None if len(calls) == 1 else CHINESE)
-        translator = types.SimpleNamespace(client=types.SimpleNamespace(
-            chat=types.SimpleNamespace(completions=types.SimpleNamespace(create=create))))
-        translator.llm_translate = lambda prompt, **kwargs: translator.client.chat.completions.create(
-            messages=[{"role": "user", "content": prompt}]).choices[0].message.content
-        cancellation = threading.Event()
-        with tempfile.TemporaryDirectory() as folder, patch(
-                "babeldoc.format.pdf.document_il.utils.layout_helper.get_paragraph_unicode",
-                side_effect=lambda p: p.visible):
-            job = Path(folder)
-            worker.guard_api_response(translator, cancellation)
-            state = worker.guard_translator(translator, job, cancellation)
-            stats = worker.repair_untranslated(engine(translator.llm_translate), docs, job, cancellation, sources)
-            self.assertEqual(stats["repaired"], 1)
-            self.assertEqual(len(calls), 2)
-            self.assertEqual(state["failed"], 0)
-            self.assertIsNone(state["error"])
-            self.assertEqual(state["successful"], 1)
 
     def test_repair_scope_is_thread_local_and_restored_on_failure(self):
         calls = []

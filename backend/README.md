@@ -1,6 +1,6 @@
 # BabelDOC 后端开发接口
 
-`backend/pyproject.toml` 要求 Python 3.12，并固定 `babeldoc==0.6.4`。`worker.py` 通过 BabelDOC Python API 的 `OpenAITranslator`、`TranslationConfig` 和 `do_translate` 生成单语译文；`mapping_adapter.py` 对照 IL 与实际 PDF 几何导出 `mapping.v1` 草稿。
+`backend/pyproject.toml` 要求 Python 3.12，并固定 `babeldoc==0.8.1`。`worker.py` 通过 BabelDOC Python API 的 `OpenAITranslator`、`TranslationConfig` 和 `do_translate` 生成单语译文；`mapping_adapter.py` 对照 IL 与实际 PDF 几何导出 `mapping.v1` 草稿。
 
 BabelDOC 上游许可文本及版本化源码入口见[第三方声明](../THIRD_PARTY_NOTICES.md)和[源码分发说明](../docs/source-distribution.md)。Python 间接依赖、模型和字体不属于完整审查清单；XPI 不打包 `.venv`、模型或字体。
 
@@ -79,7 +79,7 @@ const mapping = bindAttachmentKeys(result.mapping, sourceKey, targetKey);
 
 ## 映射边界
 
-只有 IL 身份、结构及双侧实际 PDF 位置均可核验时才生成 `aligned` 几何。当前适配器包含字符级位置检查、唯一文本回退和唯一栅格匹配；歧义位置为 `uncertain`，不用于高亮。BabelDOC debug IL 不是稳定的跨版本对齐契约，当前映射不保证任意跨页重排、扫描件或复杂版式。
+只有 IL 身份、结构及双侧实际 PDF 位置均可核验时才生成 `aligned` 几何。当前适配器包含字符级位置检查、唯一文本回退和唯一栅格匹配；歧义位置为 `uncertain`，不用于高亮。worker 捕获样式、翻译和排版三个阶段的压缩 IL 快照，以原生字符坐标核对 PDF 几何。当前映射不保证任意跨页重排、扫描件或复杂版式。
 
 详细协议和坐标见[原生阅读器架构](../docs/native-reader-architecture.md)。
 

@@ -24,7 +24,7 @@ test("uv milestones remain monotonic across interleaved output and never finish 
     "Downloading small (1KiB)",
     "Prepared 100 packages in 2m",
     "Installed 100 packages in 3s",
-    " + babeldoc==0.6.4",
+    " + babeldoc==0.8.1",
   ])
     progress.output(line);
   assert.deepEqual(

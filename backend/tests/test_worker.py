@@ -149,6 +149,10 @@ class AdapterTests(unittest.TestCase):
             self.assertEqual(_refs(WrappedPage([block(), block()]), first + second, 1), [])
             self.assertEqual(_refs(WrappedPage([block()]), first + second + "新", 1), [])
 
+    def test_installed_babeldoc_translation_entry_point_is_importable(self):
+        from babeldoc.format.pdf.high_level import do_translate
+        self.assertTrue(callable(do_translate))
+
     def test_worker_calls_pinned_api_and_cleans_intermediate_files(self):
         with tempfile.TemporaryDirectory() as folder:
             job = Path(folder)
@@ -183,7 +187,11 @@ class AdapterTests(unittest.TestCase):
             def translate(pm, config):
                 self.assertEqual(config.translator.api_key, "private-key")
                 self.assertTrue(config.translator.ignore_cache)
-                self.assertEqual(config.debug, True)
+                self.assertFalse(config.debug)
+                self.assertTrue(config.capture_stages)
+                import zstandard
+                for stage in ("styles", "translation", "typesetting"):
+                    config.get_stage_capture_file_path(stage).write_bytes(zstandard.compress(b'{"pages": []}'))
                 self.assertEqual(config.no_dual, True)
                 self.assertEqual(config.qps, payload.get("qps", 2))
                 self.assertEqual(config.pool_max_workers, payload.get("concurrency", 4))
@@ -205,12 +213,6 @@ class AdapterTests(unittest.TestCase):
                 "babeldoc.progress_monitor": types.SimpleNamespace(ProgressMonitor=Monitor),
                 "babeldoc.format.pdf.translation_config": types.SimpleNamespace(
                     TranslationConfig=Config, WatermarkOutputMode=types.SimpleNamespace(NoWatermark=0)),
-                "babeldoc.format.pdf.document_il": types.ModuleType("babeldoc.format.pdf.document_il"),
-                "babeldoc.format.pdf.document_il.midend": types.ModuleType("babeldoc.format.pdf.document_il.midend"),
-                "babeldoc.format.pdf.document_il.midend.il_translator_llm_only": types.SimpleNamespace(ILTranslatorLLMOnly=type("ILTranslatorLLMOnly", (), {"translate":lambda self,docs:None})),
-                "babeldoc.format.pdf.document_il.backend": types.ModuleType("babeldoc.format.pdf.document_il.backend"),
-                "babeldoc.format.pdf.document_il.backend.pdf_creater": types.SimpleNamespace(PDFCreater=type("PDFCreater", (), {"write": lambda self, config: None})),
-                "babeldoc.format.pdf.document_il.midend.add_debug_information": types.SimpleNamespace(AddDebugInformation=type("AddDebugInformation", (), {"process": lambda self, docs: None})),
                 "babeldoc.translator": types.ModuleType("babeldoc.translator"),
                 "babeldoc.translator.translator": types.SimpleNamespace(OpenAITranslator=Translator, set_translate_rate_limiter=lambda qps: self.assertEqual(qps, max(5, payload.get("qps", 2)))),
             }
@@ -228,7 +230,7 @@ class AdapterTests(unittest.TestCase):
                 mapping.side_effect = mapped
                 with patch.object(worker, "atomic_json", side_effect=record_progress):
                     asyncio.run(worker.run(payload, source, work))
-                self.assertEqual([entry["percent"] for entry in progress_updates], [0, 36, 90, 93, 96, 97])
+                self.assertEqual([entry["percent"] for entry in progress_updates], [0, 0, 36, 90, 90, 93, 96, 97])
                 mapping.side_effect = None
                 unavailable = Path(folder) / "unavailable"
                 unavailable.mkdir()

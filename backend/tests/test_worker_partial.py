@@ -15,7 +15,6 @@ import worker
 class PartialWorkerTests(unittest.TestCase):
     def run_scenario(self, scenario, auto_repair=True):
         import pymupdf
-        # Fresh classes for every job: the pinned worker hooks class methods.
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             source = root / "source.pdf"
@@ -41,6 +40,7 @@ class PartialWorkerTests(unittest.TestCase):
                 def __init__(self, *args, **kwargs):
                     self.client = types.SimpleNamespace(chat=types.SimpleNamespace(
                         completions=types.SimpleNamespace(create=lambda **kwargs: None)))
+                def llm_translate(self, text, **kwargs): return self.translate(text)
                 def translate(self, text):
                     calls.append(text)
                     if text == "fail":
@@ -53,36 +53,23 @@ class PartialWorkerTests(unittest.TestCase):
                 def __enter__(self): return self
                 def __exit__(self, *_): pass
 
-            class Engine:
-                def translate(self, docs):
-                    if scenario != "all_failed":
-                        self.translator.translate("first")
-                    if scenario in ("initial_api", "all_failed"):
-                        try:
-                            self.translator.translate("fail")
-                        except APIError:
-                            # Pinned BabelDOC can propagate cancel after auth errors.
-                            raise asyncio.CancelledError() from None
-
-            def repair(engine, docs, active_job, cancel, sources):
+            def check(before, middle, stats, active_job, cancel):
+                self.assertEqual(auto_repair, stats["autoRepair"])
                 if scenario == "quality":
                     raise worker.IncompleteTranslationError("PRIVATE_DOCUMENT", quality={
-                        "pending": 2, "repaired": 0, "remaining": 2, "no_chinese_reply": 2})
-                if scenario == "repair_api":
-                    engine.translator.translate("fail")
+                        "pending": 2, "repaired": 0, "remaining": 2})
                 if scenario == "cancel":
                     (active_job / "cancel").touch()
-                    cancel.set()
                     raise asyncio.CancelledError()
                 if scenario == "internal":
                     raise ValueError("PRIVATE_DOCUMENT")
-                return {}
 
             def translate(monitor, config):
-                engine = Engine()
-                engine.translator = config.translator
-                engine.translate(types.SimpleNamespace(page=[]))
-                # Clearing provider cancellation allows rendering, not new calls.
+                if scenario != "all_failed":
+                    config.translator.translate("first")
+                if scenario in ("initial_api", "repair_api", "all_failed"):
+                    try: config.translator.translate("fail")
+                    except APIError: pass
                 self.assertFalse(monitor.cancel_event.is_set())
                 output = config.output_dir / "generated.pdf"
                 with pymupdf.open() as pdf:
@@ -100,20 +87,13 @@ class PartialWorkerTests(unittest.TestCase):
                     TranslationConfig=Config, WatermarkOutputMode=types.SimpleNamespace(NoWatermark=0)),
                 "babeldoc.translator.translator": types.SimpleNamespace(
                     OpenAITranslator=Translator, set_translate_rate_limiter=lambda qps: None),
-                "babeldoc.format.pdf.document_il.midend.add_debug_information": types.SimpleNamespace(
-                    AddDebugInformation=type("Debug", (), {"process": lambda self, docs: None})),
-                "babeldoc.format.pdf.document_il.backend.pdf_creater": types.SimpleNamespace(
-                    PDFCreater=type("Creator", (), {"write": lambda self, config: None})),
-                "babeldoc.format.pdf.document_il.midend.il_translator_llm_only": types.SimpleNamespace(
-                    ILTranslatorLLMOnly=Engine),
             }
             data = {"apiKey": "PRIVATE_KEY", "baseURL": "https://example.invalid/v1",
                     "model": "test-only", "sourceLanguage": "en", "targetLanguage": "zh"}
             if auto_repair:
                 data["autoRepair"] = True
             with patch.dict(sys.modules, modules), \
-                 patch.object(worker, "repair_untranslated", side_effect=repair) as repair_mock, \
-                 patch.object(worker, "check_untranslated", side_effect=repair) as check_mock, \
+                 patch.object(worker, "check_capture_quality", side_effect=check) as check_mock, \
                  patch.object(worker, "make_mapping", side_effect=worker.MappingUnavailableError("PRIVATE_DOCUMENT")):
                 if scenario in ("cancel", "all_failed"):
                     expected = {"cancel": asyncio.CancelledError,
@@ -136,12 +116,7 @@ class PartialWorkerTests(unittest.TestCase):
                         self.assertEqual(result["warning"]["code"], code)
                         self.assertNotIn("PRIVATE", json.dumps(result))
                         self.assertTrue((job / "partial-warning.json").exists())
-                if scenario in ("initial_api", "all_failed"):
-                    self.assertEqual(repair_mock.call_count, 0)
-                    self.assertEqual(check_mock.call_count, 0)
-                else:
-                    self.assertEqual(repair_mock.call_count, int(auto_repair))
-                    self.assertEqual(check_mock.call_count, int(not auto_repair))
+                self.assertEqual(check_mock.call_count, int(scenario not in ("initial_api", "all_failed", "repair_api")))
                 retained = scenario != "success"
                 self.assertEqual((job / "artifact-retention.json").exists(), retained)
                 self.assertEqual(any(p.name.startswith("output-") for p in job.iterdir()), retained)

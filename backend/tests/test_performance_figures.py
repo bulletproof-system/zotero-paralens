@@ -168,7 +168,7 @@ class FigureTests(unittest.TestCase):
             mapping = make_mapping(*paths, *stages)
             self.assertEqual(len(mapping['segments']), 1)
             self.assertEqual(mapping['segments'][0]['status'], 'aligned')
-            self.assertEqual(mapping['provenance']['adapterVersion'], '3')
+            self.assertEqual(mapping['provenance']['adapterVersion'], '4')
 
 
 if __name__ == '__main__':

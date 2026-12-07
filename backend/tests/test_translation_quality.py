@@ -73,25 +73,6 @@ class QualityTests(unittest.TestCase):
         with self.assertRaises(asyncio.CancelledError):translator.client.chat.completions.create()
         self.assertEqual(len(calls),1)
 
-    def test_untranslated_prose_is_repaired_before_typesetting_using_preserved_formula_pipeline(self):
-        prose='The experiment analyzes the measured results and compares the values with previous reports from other researchers. '
-        paragraph=types.SimpleNamespace(unicode=prose,visible=prose)
-        name=types.SimpleNamespace(unicode='Example Author',visible='Example Author')
-        page=types.SimpleNamespace(pdf_paragraph=[paragraph,name],pdf_font=[],pdf_xobject=[])
-        calls=[]
-        engine=types.SimpleNamespace(translation_config=types.SimpleNamespace(lang_in='en',lang_out='zh'))
-        def post(p,t,prepared,result):p.unicode=result;p.visible=result
-        engine.il_translator=types.SimpleNamespace(pre_translate_paragraph=lambda p,*args:(p.unicode,object()),
-            generate_prompt_for_llm=lambda text,*args:text,post_translate_paragraph=post)
-        def translate(prompt,**kwargs):calls.append(prompt);return '实验分析测量结果，并与已有研究进行比较。'
-        engine.translate_engine=types.SimpleNamespace(llm_translate=translate)
-        with tempfile.TemporaryDirectory() as folder, patch('babeldoc.format.pdf.document_il.utils.layout_helper.get_paragraph_unicode',side_effect=lambda p:p.visible):
-            stats=worker.repair_untranslated(engine,types.SimpleNamespace(page=[page]),Path(folder),threading.Event(),{id(paragraph):prose,id(name):name.unicode})
-            self.assertEqual(stats['repaired'],1);self.assertEqual(stats['remaining'],0)
-            self.assertEqual(len(calls),1)
-            self.assertNotIn(prose,json.dumps(json.loads((Path(folder)/'translation-quality.json').read_text())))
-            self.assertEqual(name.visible,'Example Author')
-
     def test_bibliography_keeps_names_but_cannot_hide_untranslated_titles_or_prose(self):
         authors = 'Alpha Author Beta Author Gamma Author Delta Author Epsilon Author Zeta Author Eta Author Theta Author Iota Author Kappa Author'
         prose = 'The experiment analyzes the measured results and compares the values with previous reports from other researchers.'
@@ -111,98 +92,8 @@ class QualityTests(unittest.TestCase):
         self.assertTrue(worker._untranslated_prose(normal,normal))
 
     def test_mixed_chinese_does_not_hide_a_substantial_english_passage(self):
-        prose = 'The experiment analyzes the measured results and compares the values with previous reports from other researchers.'
-        self.assertTrue(worker._untranslated_prose('部分已翻译。' + prose + '结论。'))
-        self.assertFalse(worker._untranslated_prose('实验采用 Transformer 和 GPU，参考 Smith et al. (2020)。'))
-        for repaired in ('实验分析结果，并与已有研究比较。', '部分已翻译。' + prose):
-            paragraph = types.SimpleNamespace(unicode='部分已翻译。' + prose, visible='部分已翻译。' + prose)
-            page = types.SimpleNamespace(pdf_paragraph=[paragraph], pdf_font=[], pdf_xobject=[])
-            calls = []
-            def post(p, tracker, prepared, result):
-                p.unicode = result
-                p.visible = result
-            def translate(prompt, **kwargs):
-                calls.append(prompt)
-                return repaired
-            engine = types.SimpleNamespace(
-                translation_config=types.SimpleNamespace(lang_in='en', lang_out='zh'),
-                il_translator=types.SimpleNamespace(
-                    pre_translate_paragraph=lambda p,*a:(p.unicode,object()),
-                    generate_prompt_for_llm=lambda text,*a:text,
-                    post_translate_paragraph=post),
-                translate_engine=types.SimpleNamespace(llm_translate=translate))
-            with tempfile.TemporaryDirectory() as folder, patch(
-                'babeldoc.format.pdf.document_il.utils.layout_helper.get_paragraph_unicode',
-                side_effect=lambda p:p.visible):
-                if worker._untranslated_prose(repaired):
-                    with self.assertRaises(worker.IncompleteTranslationError):
-                        worker.repair_untranslated(engine,types.SimpleNamespace(page=[page]),Path(folder),threading.Event(),{id(paragraph):prose})
-                    self.assertEqual(json.loads((Path(folder)/'translation-quality.json').read_text())['remaining'],1)
-                else:
-                    stats=worker.repair_untranslated(engine,types.SimpleNamespace(page=[page]),Path(folder),threading.Event(),{id(paragraph):prose})
-                    self.assertEqual(stats['repaired'],1)
-                self.assertEqual(len(calls),2 if worker._untranslated_prose(repaired) else 1)
-
-    def test_real_babeldoc_preparation_skips_unicode_but_original_snapshot_remains_translatable(self):
-        import copy
-        import re
-        from babeldoc.format.pdf.document_il.il_version_1 import PdfParagraph, PdfParagraphComposition, PdfSameStyleCharacters, PdfSameStyleUnicodeCharacters, PdfCharacter
-        from babeldoc.format.pdf.document_il.midend.il_translator import ILTranslator
-        translator = object.__new__(ILTranslator)
-        for attribute in ('_formula_placeholder_pattern','_style_left_placeholder_pattern','_style_right_placeholder_pattern'):
-            setattr(translator,attribute,re.compile(r'(?!)'))
-        prose = 'The experiment analyzes the measured results and compares the values with previous reports from other researchers.'
-        original = PdfParagraph(unicode=prose,pdf_paragraph_composition=[PdfParagraphComposition(pdf_same_style_characters=PdfSameStyleCharacters(pdf_character=[PdfCharacter(char_unicode=char) for char in prose]))])
-        saved = copy.deepcopy(original)
-        original.unicode = '已译。' + prose
-        original.pdf_paragraph_composition = [PdfParagraphComposition(pdf_same_style_unicode_characters=PdfSameStyleUnicodeCharacters(unicode=original.unicode))]
-        self.assertIsNone(translator.get_translate_input(original))
-        prepared = translator.get_translate_input(saved)
-        self.assertEqual(prepared.unicode,prose)
-        self.assertEqual(saved.pdf_paragraph_composition[0].pdf_same_style_unicode_characters,None)
-
-    def test_repair_prepares_original_compositions_not_posttranslation_unicode(self):
-        prose = 'The experiment analyzes the measured results and compares the values with previous reports from other researchers.'
-        original = types.SimpleNamespace(unicode=prose, parsed_unicode=False, formula='v1v')
-        paragraph = types.SimpleNamespace(unicode='已译。' + prose, visible='已译。' + prose, parsed_unicode=True)
-        page = types.SimpleNamespace(pdf_paragraph=[paragraph], pdf_font=[], pdf_xobject=[])
-        prepared_calls = []
-        def pre(source, tracker, fonts, xobjects):
-            prepared_calls.append(source)
-            # Actual BabelDOC refuses post-translation Unicode compositions.
-            if source.parsed_unicode:
-                return None, None
-            return source.unicode, types.SimpleNamespace(formula=source.formula)
-        def post(target, tracker, prepared, translated):
-            target.visible = translated
-            target.formula = prepared.formula
-        engine = types.SimpleNamespace(
-            translation_config=types.SimpleNamespace(lang_in='en', lang_out='zh'),
-            il_translator=types.SimpleNamespace(pre_translate_paragraph=pre,generate_prompt_for_llm=lambda text,*a:text,post_translate_paragraph=post),
-            translate_engine=types.SimpleNamespace(llm_translate=lambda *a,**k:'实验分析结果并与已有研究比较。v1v'))
-        with tempfile.TemporaryDirectory() as folder, patch('babeldoc.format.pdf.document_il.utils.layout_helper.get_paragraph_unicode', side_effect=lambda p:p.visible):
-            stats=worker.repair_untranslated(engine,types.SimpleNamespace(page=[page]),Path(folder),threading.Event(),
-                {id(paragraph):{'text':prose,'paragraph':original}})
-        self.assertEqual(stats['repaired'],1)
-        self.assertEqual(stats['remaining'],0)
-        self.assertIsNot(prepared_calls[0],original)
-        self.assertFalse(prepared_calls[0].parsed_unicode)
-        self.assertEqual(paragraph.formula,'v1v')
-        self.assertEqual(original.unicode,prose)
-
-    def test_english_returned_by_provider_does_not_pass_quality_gate(self):
-        prose='The experiment analyzes the measured results and compares the values with previous reports from other researchers. '
-        paragraph=types.SimpleNamespace(unicode=prose,visible=prose)
-        page=types.SimpleNamespace(pdf_paragraph=[paragraph],pdf_font=[],pdf_xobject=[])
-        engine=types.SimpleNamespace(translation_config=types.SimpleNamespace(lang_in='en',lang_out='zh'),
-            il_translator=types.SimpleNamespace(pre_translate_paragraph=lambda p,*a:(p.unicode,object()),generate_prompt_for_llm=lambda text,*a:text),
-            translate_engine=types.SimpleNamespace(llm_translate=lambda *a,**kw:prose))
-        with tempfile.TemporaryDirectory() as folder, patch('babeldoc.format.pdf.document_il.utils.layout_helper.get_paragraph_unicode',side_effect=lambda p:p.visible):
-            with self.assertRaises(worker.IncompleteTranslationError):
-                worker.repair_untranslated(engine,types.SimpleNamespace(page=[page]),Path(folder),threading.Event(),{id(paragraph):prose})
-            report=json.loads((Path(folder)/'translation-quality.json').read_text())
-            self.assertEqual(report['remaining'],1)
-            self.assertEqual(report['no_chinese_reply'],1)
+        prose = "The experiment analyzes the measured results and compares the values with previous reports from other researchers."
+        self.assertTrue(worker._untranslated_prose("部分已翻译。" + prose, prose))
 
 
 class GlyphMappingTests(unittest.TestCase):

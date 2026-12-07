@@ -159,7 +159,7 @@ test("detailed worker diagnostics include bounded code locations and versions wi
     code: "translation_failed",
     backendStage: "Save PDF",
     exceptionType: "RuntimeError",
-    runtime: { python: "3.12.8", babeldoc: "0.6.4", secret: "PRIVATE_RUNTIME" },
+    runtime: { python: "3.12.8", babeldoc: "0.8.1", secret: "PRIVATE_RUNTIME" },
     message: "PRIVATE_API_RESPONSE",
     source: "PRIVATE_DOCUMENT",
     exceptionChain: [

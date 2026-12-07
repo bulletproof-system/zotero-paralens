@@ -1,4 +1,4 @@
-"""BabelDOC 0.6.4 debug IL -> unbound mapping.v1.
+"""BabelDOC 0.8.1 debug IL -> unbound mapping.v1.
 
 Only emit clickable quads when both IL identity and exact PDF text placement agree.
 BabelDOC IL is not a public alignment API; ambiguous records remain uncertain.
@@ -71,11 +71,54 @@ def _canonical(value):
     return "".join(unicodedata.normalize("NFKC", value).casefold().split())
 
 
+def _native_paragraph(paragraph):
+    origin = paragraph["origin"].get("DocumentText", {})
+    glyphs = []
+    parts = []
+    for item in paragraph["content"]:
+        if "TranslatedText" in item:
+            parts.append(item["TranslatedText"]["value"]["unicode"])
+            continue
+        if "StyledSourceText" in item:
+            characters = item["StyledSourceText"]["value"]["characters"]
+        elif "RenderedCharacter" in item:
+            characters = [item["RenderedCharacter"]["value"]]
+        else:
+            continue  # Formulas are independent objects in the page's formula pool.
+        for char in characters:
+            if char["is_debug_overlay"]:
+                continue
+            payload = char["payload"]
+            if "RenderedGlyph" in payload:
+                text = payload["RenderedGlyph"]["char_unicode"]
+            elif "SourceGlyph" in payload:
+                text = payload["SourceGlyph"]["decode"].get("Decoded", {}).get("text", "")
+            else:
+                text = " " if "SyntheticSpace" in payload else ""
+            if text:
+                parts.append(text)
+                if not text.isspace():
+                    glyphs.append({"text": text, "box": char["bounding_box"]})
+    return {"unicode": paragraph.get("unicode"), "debug_id": origin.get("debug_id"),
+            "layout_id": origin.get("layout_id"), "layout_label": origin.get("raw_layout_label"),
+            "_debug_only": not origin, "_glyphs": glyphs, "_rendered_text": "".join(parts)}
+
+
 def _snapshot(path):
     # Release each large debug snapshot before loading the next one. Geometry
     # consumes only paragraph identity/text, not millions of drawing objects.
     try:
-        document = json.loads(Path(path).read_text(encoding="utf-8"))
+        path = Path(path)
+        if path.suffix == ".zst":
+            import zstandard
+            with path.open("rb") as compressed, zstandard.ZstdDecompressor().stream_reader(compressed) as stream:
+                try:
+                    pages = json.load(stream)["pages"]
+                except zstandard.ZstdError as error:
+                    raise MappingUnavailableError("Invalid BabelDOC stage capture") from error
+            return {"page": [{"pdf_paragraph": [_native_paragraph(p) for p in page["paragraphs"]]}
+                             for page in pages]}
+        document = json.loads(path.read_text(encoding="utf-8"))
         pages = document["page"]
         if not isinstance(pages, list):
             raise ValueError("Invalid snapshot pages")
@@ -91,7 +134,7 @@ def _snapshot(path):
                 if any(not isinstance(p.get(key), (str, int, type(None))) for key in ("debug_id", "layout_id")):
                     raise ValueError("Invalid paragraph identity")
                 kept.append({"unicode": p.get("unicode"), "debug_id": p.get("debug_id"),
-                             "layout_id": p.get("layout_id"), "_debug_only": _is_debug_only(p),
+                             "layout_id": p.get("layout_id"), "layout_label": p.get("layout_label"), "_debug_only": _is_debug_only(p),
                              "_glyphs": _glyphs(p), "_rendered_text": _composition_text(p)})
             compact.append({"pdf_paragraph": kept})
         return {"page": compact}
@@ -416,7 +459,7 @@ def unavailable_mapping(source_path, translated_path):
             "target": {"sha256": digest(translated_path), "pageCount": len(target)},
             "segments": [{"id": "mapping-unavailable", "level": "paragraph", "status": "failed",
                           "source": [], "target": [], "metadata": {"scope": "document", "reason": "mapping_unavailable"}}],
-            "provenance": {"backend": "babeldoc", "backendVersion": "0.6.4", "adapterVersion": "1",
+            "provenance": {"backend": "babeldoc", "backendVersion": "0.8.1", "adapterVersion": "1",
                            "createdAt": datetime.now(timezone.utc).isoformat(),
                            "sourceFormat": "Alignment unavailable; no inferred geometry"},
         }
@@ -499,8 +542,8 @@ def make_mapping(source_path, translated_path, before_path, translated_il_path, 
             "target": {"sha256": digest(translated_path), "pageCount": len(target)},
             "segments": segments,
             "provenance": {
-                "backend": "babeldoc", "backendVersion": "0.6.4",
-                "adapterVersion": "3", "createdAt": datetime.now(timezone.utc).isoformat(),
+                "backend": "babeldoc", "backendVersion": "0.8.1",
+                "adapterVersion": "4", "createdAt": datetime.now(timezone.utc).isoformat(),
                 "sourceFormat": "BabelDOC IL glyph identity and unique raster identity verified against actual PDF geometry",
             },
         }

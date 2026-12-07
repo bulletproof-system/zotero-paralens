@@ -22,7 +22,7 @@ ALLOWED_LABELS = {"text", "plain text", "figure_caption", "table_caption", "titl
 def audit(before_path, translated_path, rendered_path, pdf_path, mapping_path):
     import pymupdf
     # Preserve source category/identity, releasing the full IL before PDF work.
-    document = json.loads(Path(before_path).read_text(encoding="utf8"))
+    document = _snapshot(before_path)
     source = [[{"text": p.get("unicode") or "", "id": p.get("debug_id"), "offset": i, "unique": sum(other.get("debug_id") == p.get("debug_id") for other in page.get("pdf_paragraph", [])) == 1}
                for i, p in enumerate(page.get("pdf_paragraph", []))
                if p.get("layout_label") in ALLOWED_LABELS and _english_prose(p.get("unicode"))]

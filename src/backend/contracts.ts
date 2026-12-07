@@ -49,5 +49,5 @@ export interface TranslationBackend {
  */
 export const defaultBackend = {
   id: "babeldoc",
-  version: "0.6.4",
+  version: "0.8.1",
 } as const;

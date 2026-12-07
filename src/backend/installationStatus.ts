@@ -22,16 +22,15 @@ export async function isBackendInstalled(
       "-c",
       [
         "from importlib.metadata import version",
-        "installed_version = version('babeldoc'); assert installed_version == '0.6.4', 'BabelDOC version mismatch: ' + installed_version",
+        "installed_version = version('babeldoc'); assert installed_version == '0.8.1', 'BabelDOC version mismatch: ' + installed_version",
         "import pymupdf",
         "from babeldoc.docvision.base_doclayout import DocLayoutModel",
         "from babeldoc.format.pdf.high_level import do_translate, get_translation_stage",
         "from babeldoc.progress_monitor import ProgressMonitor",
         "from babeldoc.format.pdf.translation_config import TranslationConfig, WatermarkOutputMode",
         "from babeldoc.translator.translator import OpenAITranslator, set_translate_rate_limiter",
-        "from babeldoc.format.pdf.document_il.midend.add_debug_information import AddDebugInformation",
-        "from babeldoc.format.pdf.document_il.backend.pdf_creater import PDFCreater",
-        "from babeldoc.format.pdf.document_il.midend.il_translator_llm_only import ILTranslatorLLMOnly",
+        "import zstandard",
+        "from babeldoc import _rust_il; assert _rust_il.stage_capture_enabled(), 'BabelDOC stage capture unavailable'",
       ]
         .slice(0, verifyImports ? undefined : 2)
         .join("; "),

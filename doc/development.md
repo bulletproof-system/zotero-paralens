@@ -1,6 +1,6 @@
 # ParaLens development guide
 
-ParaLens is a Zotero plugin based on Zotero Plugin Template and Zotero Plugin Toolkit. Its translation backend is a local Python worker using BabelDOC 0.6.4; the reading UI uses two native Zotero Readers. The project does not expose the template's demonstration UI as its product interface.
+ParaLens is a Zotero plugin based on Zotero Plugin Template and Zotero Plugin Toolkit. Its translation backend is a local Python worker using BabelDOC 0.8.1; the reading UI uses two native Zotero Readers. The project does not expose the template's demonstration UI as its product interface.
 
 ## Toolchain and build
 

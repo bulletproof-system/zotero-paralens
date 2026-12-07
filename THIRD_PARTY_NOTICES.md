@@ -27,15 +27,15 @@ ParaLens files are covered by the project's AGPL license.
 
 ## Installed separately on the user's explicit request
 
-### BabelDOC 0.6.4
+### BabelDOC 0.8.1
 
 - Upstream: https://github.com/funstory-ai/BabelDOC
-- Versioned source: https://github.com/funstory-ai/BabelDOC/tree/v0.6.4
-- Source archive: https://github.com/funstory-ai/BabelDOC/archive/refs/tags/v0.6.4.tar.gz
+- Versioned source: https://github.com/funstory-ai/BabelDOC/tree/v0.8.1
+- Source archive: https://github.com/funstory-ai/BabelDOC/archive/refs/tags/v0.8.1.tar.gz
 - Upstream metadata declares **AGPL-3.0**; do not reinterpret it as an
   unrestricted MIT license or add an upstream `-or-later` grant.
 - Exact upstream license snapshot:
-  `licenses/BabelDOC-0.6.4-LICENSE.txt` at the repository or XPI root.
+  `licenses/BabelDOC-0.8.1-LICENSE.txt` at the repository or XPI root.
 - ParaLens imports BabelDOC in a local Python worker. It does not include a
   BabelDOC wheel, source tree, virtual environment, model or font in the XPI.
   Clicking Install runs `uv sync`; no installation happens merely on startup.

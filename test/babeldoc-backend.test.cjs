@@ -340,7 +340,7 @@ test("Zotero -> uv worker -> validated unbound mapping, no secrets in argv", asy
             code: "api_auth",
             backendStage: "Save PDF",
             exceptionType: "RuntimeError",
-            runtime: { python: "3.12.8", babeldoc: "0.6.4" },
+            runtime: { python: "3.12.8", babeldoc: "0.8.1" },
             exceptionChain: [
               {
                 type: "RuntimeError",

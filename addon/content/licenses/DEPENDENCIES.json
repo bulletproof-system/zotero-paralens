@@ -17,10 +17,10 @@
   "installedSeparately": [
     {
       "name": "babeldoc",
-      "version": "0.6.4",
+      "version": "0.8.1",
       "license": "AGPL-3.0 (upstream declaration)",
-      "source": "https://github.com/funstory-ai/BabelDOC/tree/v0.6.4",
-      "licenseFile": "licenses/BabelDOC-0.6.4-LICENSE.txt"
+      "source": "https://github.com/funstory-ai/BabelDOC/tree/v0.8.1",
+      "licenseFile": "licenses/BabelDOC-0.8.1-LICENSE.txt"
     }
   ],
   "limitations": "Python transitive dependencies, models and fonts are not a complete audited inventory. Development builds can contain unpublished changes."
