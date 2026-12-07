@@ -40,15 +40,14 @@ export function registerLicenseUI(win: Window): void {
     try {
       const names = [
         "THIRD_PARTY_NOTICES.md",
-        "LICENSE.txt",
-        "zotero-plugin-toolkit-LICENSE.txt",
-        "BabelDOC-0.8.1-LICENSE.txt",
-        "DEPENDENCIES.json",
+        "LICENSE",
+        "licenses/zotero-plugin-toolkit-LICENSE.txt",
+        "licenses/BabelDOC-0.8.1-LICENSE.txt",
       ];
       const texts = await Promise.all(
         names.map(async (name) => {
           const content = await Zotero.File.getResourceAsync(
-            rootURI.replace(/\/?$/, "/") + "content/licenses/" + name,
+            rootURI.replace(/\/?$/, "/") + name,
           );
           return name + "\n\n" + content;
         }),
@@ -62,8 +61,8 @@ export function registerLicenseUI(win: Window): void {
         .toLowerCase()
         .startsWith("zh");
       text.textContent = zh
-        ? "无法读取本地许可文件。关闭后重新展开可重试；也可在 XPI 的 licenses 目录中查看。"
-        : "Unable to read local license files. Reopen to retry, or inspect the licenses directory inside the XPI.";
+        ? "无法读取本地许可文件。关闭后重新展开可重试；也可直接查看 XPI 内的许可文件。"
+        : "Unable to read local license files. Reopen to retry, or inspect the license files inside the XPI.";
     } finally {
       loading = false;
     }

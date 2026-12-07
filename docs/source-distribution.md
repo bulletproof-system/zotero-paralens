@@ -1,12 +1,6 @@
 # 源码获取、构建与分发
 
-本项目的许可全文位于仓库根目录 `LICENSE`（XPI 中为 `LICENSE.txt`），第三方材料见
-仓库根目录 `THIRD_PARTY_NOTICES.md`（XPI 中为 `content/licenses/THIRD_PARTY_NOTICES.md`）。以下是工程分发说明，
-不代表对所有依赖、模型或字体的全面法律合规认证。
-
-第三方声明只有根目录源文件由 Git 跟踪。`scripts/stage-licenses.cjs` 在构建前生成
-设置页所需副本，生成文件由 Git 忽略；XPI 只包含这一份声明，不在根目录另放副本。
-修改声明时只编辑根目录源文件，构建校验副本内容与源文件一致。
+仓库与 XPI 使用相同的静态文件：`LICENSE` 为项目许可全文，`THIRD_PARTY_NOTICES.md` 说明第三方组件，`licenses/` 保留上游许可和署名。插件设置从 XPI 离线读取这些文件。构建只打包并校验原文，不生成许可清单。
 
 ## 对应版本的源码
 
@@ -43,7 +37,6 @@ cd zotero-paralens
 git checkout --detach vX.Y.Z
 npm ci
 npm run build
-npm run verify:licenses
 ```
 
 构建要求 Node.js 22.13 或更高版本及兼容的 npm，版本约束见 `package.json`。
@@ -73,10 +66,9 @@ npm run verify:licenses
 
 1. 核对源码标签、package.json 与 package-lock.json 的版本一致。
 2. 运行 `npm run lint:check`、`npm run test:unit`、`npm run build`。
-3. `npm run verify:licenses` 确认最终 XPI 含许可、原始 MIT 声明和源码入口。
-4. 升级 toolkit 后核对许可证快照及新增打包依赖，不能只改版本号。
-5. 下载实际 Release 的 XPI、源码和校验值，并以未登录 GitHub 的方式检查源码入口。
-6. 模型、OCR、字体和真实文档的再分发授权另行确认。
+3. 升级 toolkit 后核对许可证快照及新增打包依赖，不能只改版本号。
+4. 下载实际 Release 的 XPI、源码和校验值，并以未登录 GitHub 的方式检查源码入口。
+5. 模型、OCR、字体和真实文档的再分发授权另行确认。
 
 源码附件也可以从干净的标签手动创建：
 

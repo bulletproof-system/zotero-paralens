@@ -35,7 +35,7 @@ The scaffold serves a development build. Local executable and profile configurat
 | `scripts/`     | Staging, package checks, isolated test runners and artifact replay                      |
 | `docs/`        | Current architecture, setup, compatibility and source distribution                      |
 
-Update backend sources in `backend/`; `scripts/stage-backend.cjs` copies them into the addon. Update source distribution instructions in `docs/source-distribution.md`; staging maintains the bundled copy. Edit third-party notices only in the repository-root `THIRD_PARTY_NOTICES.md`; staging creates the Git-ignored `addon/content/licenses/THIRD_PARTY_NOTICES.md`, the only notice included in the XPI. Upstream license texts retain their original content and attribution.
+Edit Python backend sources in `backend/`; `scripts/stage-backend.cjs` copies them into the addon. The XPI packages `LICENSE`, `THIRD_PARTY_NOTICES.md`, the upstream texts in `licenses/` and `docs/source-distribution.md` directly from the repository. Edit these static files in place; the build verifies the packaged copies.
 
 ## Validation
 

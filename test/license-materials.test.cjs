@@ -96,72 +96,16 @@ function tarEntries(archive) {
   return names;
 }
 
-test("staged license files preserve full texts and actual bundled versions", () => {
-  execFileSync(
-    process.execPath,
-    [path.join(root, "scripts/stage-licenses.cjs")],
-    { cwd: root, windowsHide: true },
+test("the toolkit notice matches the license of the bundled dependency", () => {
+  const installed = path.dirname(
+    require.resolve("zotero-plugin-toolkit/package.json"),
   );
-  for (const [target, source] of [
-    ["addon/LICENSE.txt", "LICENSE"],
-    ["addon/content/licenses/THIRD_PARTY_NOTICES.md", "THIRD_PARTY_NOTICES.md"],
-    [
-      "addon/licenses/zotero-plugin-toolkit-LICENSE.txt",
-      "licenses/zotero-plugin-toolkit-LICENSE.txt",
-    ],
-    [
-      "addon/licenses/BabelDOC-0.8.1-LICENSE.txt",
-      "licenses/BabelDOC-0.8.1-LICENSE.txt",
-    ],
-    ["addon/content/licenses/LICENSE.txt", "LICENSE"],
-  ])
-    assert.deepEqual(
-      fs.readFileSync(path.join(root, target)),
-      fs.readFileSync(path.join(root, source)),
-    );
+  const text = (file) => fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");
+  assert.equal(require("zotero-plugin-toolkit/package.json").license, "MIT");
   assert.equal(
-    fs.existsSync(path.join(root, "addon/THIRD_PARTY_NOTICES.md")),
-    false,
-    "No redundant XPI-root notice is staged",
+    text(path.join(root, "licenses/zotero-plugin-toolkit-LICENSE.txt")),
+    text(path.join(installed, "LICENSE")),
   );
-  const metadata = JSON.parse(
-    fs.readFileSync(
-      path.join(root, "addon/content/licenses/DEPENDENCIES.json"),
-      "utf8",
-    ),
-  );
-  assert.equal(metadata.project.version, require("../package.json").version);
-  assert.equal(
-    metadata.bundled[0].version,
-    require("zotero-plugin-toolkit/package.json").version,
-  );
-  assert.equal(metadata.installedSeparately[0].version, "0.8.1");
-  assert.match(metadata.limitations, /not a complete audited inventory/);
-});
-
-test("third-party notice has one tracked source and one ignored generated settings resource", () => {
-  const tracked = execFileSync(
-    "git",
-    [
-      "ls-files",
-      "--",
-      "THIRD_PARTY_NOTICES.md",
-      "addon/THIRD_PARTY_NOTICES.md",
-      "addon/content/licenses/THIRD_PARTY_NOTICES.md",
-    ],
-    { cwd: root, encoding: "utf8", windowsHide: true },
-  );
-  assert.deepEqual(tracked.trim().split(/\r?\n/), ["THIRD_PARTY_NOTICES.md"]);
-  const ignored = spawnSync(
-    "git",
-    [
-      "check-ignore",
-      "--quiet",
-      "addon/content/licenses/THIRD_PARTY_NOTICES.md",
-    ],
-    { cwd: root, windowsHide: true },
-  );
-  assert.equal(ignored.status, 0);
 });
 
 test("source archive matches its tag, contains legal/build materials and excludes ignored credentials", (t) => {
@@ -265,7 +209,10 @@ test("license settings load offline texts once and use versioned source links", 
     File: {
       getResourceAsync: async (uri) => {
         reads.push(uri);
-        return "synthetic license text";
+        return fs.readFileSync(
+          path.join(root, uri.slice(global.rootURI.length)),
+          "utf8",
+        );
       },
     },
     launchURL: (url) => urls.push(url),
@@ -280,16 +227,21 @@ test("license settings load offline texts once and use versioned source links", 
   const details = nodes.get("paralens-legal");
   details.open = true;
   await details.listeners.get("toggle")();
-  assert.equal(reads.length, 5);
-  assert.ok(
-    reads.every((uri) => uri.startsWith(global.rootURI + "content/licenses/")),
+  assert.deepEqual(
+    reads,
+    [
+      "THIRD_PARTY_NOTICES.md",
+      "LICENSE",
+      "licenses/zotero-plugin-toolkit-LICENSE.txt",
+      "licenses/BabelDOC-0.8.1-LICENSE.txt",
+    ].map((name) => global.rootURI + name),
   );
   assert.match(
     nodes.get("paralens-legal-text").textContent,
-    /synthetic license text/,
+    /GNU AFFERO GENERAL PUBLIC LICENSE/,
   );
   await details.listeners.get("toggle")();
-  assert.equal(reads.length, 5);
+  assert.equal(reads.length, 4);
   nodes.get("paralens-source").listeners.get("click")();
   nodes.get("paralens-source-archive").listeners.get("click")();
   assert.deepEqual(urls, [

@@ -15,7 +15,14 @@ export default defineConfig({
     "https://github.com/{{owner}}/{{repo}}/releases/download/v{{version}}/{{xpiName}}.xpi",
 
   build: {
-    assets: ["addon/**/*.*"],
+    assets: [
+      "addon/**/*.*",
+      "!addon/content/licenses/**",
+      "LICENSE",
+      "THIRD_PARTY_NOTICES.md",
+      "licenses/*.txt",
+      "docs/source-distribution.md",
+    ],
     define: {
       ...pkg.config,
       author: pkg.author,

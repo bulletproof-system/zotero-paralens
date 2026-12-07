@@ -123,7 +123,7 @@ if (!zotero || !existsSync(zotero))
 if (!existsSync(join(root, "node_modules", "zotero-plugin-scaffold")))
   throw new Error("Run npm install in the repository first");
 
-// Stage generated settings resources and Python sources before copying the addon.
+// Stage Python sources before copying the addon.
 execFileSync(process.execPath, [join(root, "scripts", "stage-backend.cjs")], {
   cwd: root,
   stdio: "inherit",
@@ -144,7 +144,14 @@ if (
 )
   throw new Error("Isolated target is outside the expected workspace");
 mkdirSync(isolated); // Exclusive: never empty, overwrite or move an existing directory.
-for (const folder of ["src", "addon", "test", "scripts", "typings"]) {
+for (const folder of [
+  "src",
+  "addon",
+  "test",
+  "scripts",
+  "typings",
+  "licenses",
+]) {
   cpSync(join(root, folder), join(isolated, folder), {
     recursive: true,
     filter: (file) => !file.split(/[\\/]/).includes("__pycache__"),
@@ -204,7 +211,14 @@ if (replayReal) {
     );
   }
 }
+mkdirSync(join(isolated, "docs"));
+copyFileSync(
+  join(root, "docs/source-distribution.md"),
+  join(isolated, "docs/source-distribution.md"),
+);
 for (const name of [
+  "LICENSE",
+  "THIRD_PARTY_NOTICES.md",
   "package.json",
   "package-lock.json",
   "tsconfig.json",
