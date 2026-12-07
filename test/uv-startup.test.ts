@@ -7,6 +7,24 @@ import { assert } from "chai";
 import { getPref, setPref } from "../src/utils/prefs";
 import { config } from "../package.json";
 
+// Gecko exposes trusted mouse input on Window in newer versions and on
+// nsIDOMWindowUtils in older versions. Both paths hit-test the actual menu.
+function clickMenu(win: Window, menu: XULMenuListElement) {
+  const { x, y, width, height } = menu.getBoundingClientRect();
+  const cx = x + width / 2;
+  const cy = y + height / 2;
+  const chrome = win as Window & {
+    synthesizeMouseEvent?: (type: string, x: number, y: number) => boolean;
+  };
+  for (const type of ["mousedown", "mouseup"]) {
+    if (typeof chrome.synthesizeMouseEvent === "function") {
+      chrome.synthesizeMouseEvent(type, cx, cy);
+    } else {
+      win.windowUtils.sendMouseEvent(type, cx, cy, 0, 1, 0);
+    }
+  }
+}
+
 describe("ParaLens uv startup", function () {
   it("completes startup and records uv detection status", function () {
     const instance = Zotero[config.addonInstance] as {
@@ -211,17 +229,7 @@ describe("ParaLens uv startup", function () {
         const menu = doc.getElementById(id) as XULMenuListElement;
         assert.isNotNull(menu, `${id} is mounted`);
         menu.scrollIntoView({ block: "center", behavior: "instant" });
-        const rect = menu.getBoundingClientRect();
-        for (const event of ["mousedown", "mouseup"]) {
-          win.windowUtils.sendMouseEvent(
-            event,
-            rect.x + rect.width / 2,
-            rect.y + rect.height / 2,
-            0,
-            1,
-            0,
-          );
-        }
+        clickMenu(win, menu);
         const popup = menu.querySelector<XULMenuPopupElement>("menupopup");
         for (let i = 0; i < 40 && popup?.state !== "open"; i++)
           await Zotero.Promise.delay(50);
