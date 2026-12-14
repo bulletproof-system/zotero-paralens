@@ -36,7 +36,7 @@ async function loadWorkflow() {
             ({ path: name }) => ({
               contents:
                 name === "backend"
-                  ? `export const createBabelDocJobDirectory = async () => "job";
+                  ? `export const createBabelDocJobDirectory = async () => globalThis.__createJob();
            export class TranslationCancelledError extends Error {
              constructor() { super("翻译已取消"); this.name="TranslationCancelledError"; }
            }
@@ -144,7 +144,16 @@ test("one selected PDF -> import translation -> bind/persist mapping -> open nat
       },
     },
   };
+  const jobs = path.join(profile, "paralens-jobs");
+  await fs.mkdir(jobs);
+  globalThis.__createJob = async () => {
+    const job = await fs.mkdtemp(path.join(jobs, "job-"));
+    await fs.copyFile(translatedPath, path.join(job, "translated.pdf"));
+    await fs.writeFile(path.join(job, "diagnostics.json"), "{}");
+    return job;
+  };
   global.PathUtils = {
+    filename: path.basename,
     profileDir: profile,
     join: path.join,
     parent: path.dirname,
@@ -159,7 +168,10 @@ test("one selected PDF -> import translation -> bind/persist mapping -> open nat
     makeDirectory: async (p) => fs.mkdir(p, { recursive: true }),
     writeJSON: async (p, value) => fs.writeFile(p, JSON.stringify(value)),
     readJSON: async (p) => JSON.parse(await fs.readFile(p, "utf8")),
-    remove: (p) => fs.rm(p, { force: true }),
+    getChildren: async (p) =>
+      (await fs.readdir(p)).map((name) => path.join(p, name)),
+    remove: async (p) =>
+      (await fs.stat(p)).isDirectory() ? fs.rmdir(p) : fs.unlink(p),
     computeHexDigest: async (p) => sha(await fs.readFile(p)),
   };
   global.addon = {
@@ -176,6 +188,12 @@ test("one selected PDF -> import translation -> bind/persist mapping -> open nat
   await fs.writeFile(path.join(profile, ".venv", "pyvenv.cfg"), "home = test");
   await fs.writeFile(pythonPath, "test stub");
   global.Zotero = {
+    File: {
+      pathToFile: (p) => ({
+        isSymlink: () => false,
+        isDirectory: () => require("node:fs").statSync(p).isDirectory(),
+      }),
+    },
     getMainWindow: () => ({ confirm: () => true }),
     Prefs: {
       get: (key) =>
@@ -294,6 +312,7 @@ test("one selected PDF -> import translation -> bind/persist mapping -> open nat
     assert.equal(global.addon.data.uv.path, uvPath);
     assert.equal(globalThis.__requests.length, 0);
     await translateSelection({ confirm: () => true } /* window */, [source]);
+    assert.deepEqual(await fs.readdir(jobs), []);
     assert.ok(percentages.includes(36));
     assert.ok(
       reported.some(
@@ -340,9 +359,11 @@ test("one selected PDF -> import translation -> bind/persist mapping -> open nat
     for (let i = 0; i < 100 && !isTranslationCancellable(); i++)
       await new Promise((resolve) => setTimeout(resolve, 10));
     assert.equal(isTranslationCancellable(), true);
+    assert.equal((await fs.readdir(jobs)).length, 1);
     assert.equal(await cancelActiveTranslation(), true);
     assert.equal(isTranslationCancellable(), false);
     await pendingTranslation;
+    assert.deepEqual(await fs.readdir(jobs), []);
     assert.equal(await cancelActiveTranslation(), false);
     assert.equal(globalThis.__cancelledJobs, 1);
     assert.equal(imported.length, importsBeforeCancel);
@@ -483,6 +504,11 @@ test("one selected PDF -> import translation -> bind/persist mapping -> open nat
           translationQueue().snapshot().at(-1).targetKey,
           failedTarget.key,
         );
+        assert.ok(
+          (
+            await fs.readdir(globalThis.__requests.at(-1).jobDirectory)
+          ).includes("translated.pdf"),
+        );
         assert.equal(translationQueue().snapshot().at(-1).progress.percent, 99);
         assert(
           labels.some((text) => text.includes("mapping disk full")),
@@ -533,6 +559,10 @@ test("one selected PDF -> import translation -> bind/persist mapping -> open nat
       const partialTask = translationQueue().snapshot().at(-1);
       assert.equal(globalThis.__requests.at(-1).autoRepair, true);
       assert.equal(partialTask.options.autoRepair, true);
+      assert.deepEqual(
+        (await fs.readdir(globalThis.__requests.at(-1).jobDirectory)).sort(),
+        ["diagnostics.json", "paralens-cleanup.json"],
+      );
       assert.equal(partialTask.state, "partial");
       assert.equal(partialTask.targetKey, partialTarget.key);
       assert.equal(partialTask.progress.percent, 99);

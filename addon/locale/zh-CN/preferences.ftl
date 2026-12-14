@@ -35,3 +35,7 @@ pref-save-logs = 保存日志到插件文件夹（立即生效）
 pref-save-logs-note = 默认关闭。开启后将插件运行、后端安装和翻译状态日志按天保存到 Zotero 配置目录中的 paralens/logs；不记录 API Key 或文档正文。关闭后停止写入，已有日志保留。
 
 pref-backend-check = 检测后端
+
+pref-clean-jobs = 清理临时文件
+pref-open-jobs = 打开作业目录
+pref-clean-jobs-note = 译文与映射校验入库后自动清理作业副本。失败任务的临时文件和部分完成任务的诊断信息保留 7 天。手动清理会提前移除这些文件，并核对历史作业；无法确认入库的译文会保留。

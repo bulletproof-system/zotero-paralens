@@ -1,6 +1,6 @@
 import { log } from "../utils/log";
-import { MappingV1 } from "./types";
-import { validateMapping } from "./validation";
+import { MappingV1, UnboundMappingV1 } from "./types";
+import { bindAttachmentKeys, validateMapping } from "./validation";
 
 const sourceTag = (key: string) => `paralens-mapping:${key}`;
 const targetTag = (key: string) => `paralens-target:${key}`;
@@ -38,6 +38,100 @@ async function candidates(
   return items.filter(
     (item) => item.isAttachment() && !item.deleted && item.hasTag(tag),
   );
+}
+
+/** Read stored attachments only: cleanup must never migrate a local cache or download files. */
+export function legacyImportVerifier(
+  tasks: readonly {
+    libraryID: number;
+    sourceKey: string;
+    targetKey?: string;
+    state: string;
+  }[],
+) {
+  const byDigest = new Map<string, { mappingPath: string; pdf: string }[]>();
+  let indexed = false;
+  async function indexAttachments() {
+    for (const { libraryID, sourceKey, targetKey, state } of tasks) {
+      if (!targetKey || !["completed", "partial"].includes(state)) continue;
+      try {
+        const target = await Zotero.Items.getByLibraryAndKeyAsync(
+          libraryID,
+          targetKey,
+        );
+        if (
+          !target ||
+          target.deleted ||
+          !target.isPDFAttachment() ||
+          !target.isStoredFileAttachment()
+        )
+          continue;
+        const pdf = await target.getFilePathAsync();
+        if (!pdf) continue;
+        for (const item of await candidates(
+          libraryID,
+          target,
+          targetTag(targetKey),
+        )) {
+          if (
+            !item.isStoredFileAttachment() ||
+            !item.hasTag(sourceTag(sourceKey))
+          )
+            continue;
+          const mappingPath = await item.getFilePathAsync();
+          if (!mappingPath) continue;
+          const stored = validateMapping(await IOUtils.readJSON(mappingPath));
+          if (
+            stored.source.attachmentKey !== sourceKey ||
+            stored.target.attachmentKey !== targetKey
+          )
+            continue;
+          const matches = byDigest.get(stored.target.sha256) ?? [];
+          matches.push({ mappingPath, pdf });
+          byDigest.set(stored.target.sha256, matches);
+        }
+      } catch {
+        // Missing or unreadable attachments cannot authorize removal.
+      }
+    }
+    indexed = true;
+  }
+  return async (job: string) => {
+    const pdf = PathUtils.join(job, "translated.pdf");
+    const draftPath = PathUtils.join(job, "mapping.v1.json");
+    const result = (await IOUtils.readJSON(
+      PathUtils.join(job, "result.json"),
+    )) as {
+      translatedPdfPath?: string;
+      mappingDraftPath?: string;
+      completion?: string;
+    };
+    if (
+      result?.translatedPdfPath !== pdf ||
+      result.mappingDraftPath !== draftPath ||
+      (result.completion !== undefined && result.completion !== "partial")
+    )
+      return false;
+    const draft = (await IOUtils.readJSON(draftPath)) as UnboundMappingV1;
+    if (!indexed) await indexAttachments();
+    for (const match of byDigest.get(draft.target.sha256) ?? []) {
+      const stored = validateMapping(await IOUtils.readJSON(match.mappingPath));
+      const bound = bindAttachmentKeys(
+        { ...draft, completion: result.completion ?? "complete" },
+        stored.source.attachmentKey,
+        stored.target.attachmentKey,
+      );
+      if (
+        JSON.stringify(stored) === JSON.stringify(bound) &&
+        (await IOUtils.computeHexDigest(match.pdf, "sha256")).toLowerCase() ===
+          stored.target.sha256 &&
+        (await IOUtils.computeHexDigest(pdf, "sha256")).toLowerCase() ===
+          stored.target.sha256
+      )
+        return true;
+    }
+    return false;
+  };
 }
 
 export async function loadMappingForAttachment(

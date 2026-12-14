@@ -1,3 +1,4 @@
+import { finishJob, trackJob } from "../backend/jobCleanup";
 import { log } from "../utils/log";
 import { translationPerformance } from "../backend/performance";
 import { TranslationJobProgress } from "../backend/contracts";
@@ -348,8 +349,10 @@ async function translateAttachment(
   cancelRequested = false;
   let importedTarget: Zotero.Item | undefined;
   let validatedTarget = false;
+  let jobDirectory: string | undefined;
   try {
-    const jobDirectory = await createBabelDocJobDirectory();
+    jobDirectory = await createBabelDocJobDirectory();
+    trackJob(jobDirectory);
     workerRunning = true;
     showCancellationMessage = () =>
       line.setText(
@@ -419,6 +422,8 @@ async function translateAttachment(
     );
     report({ stage: "保存映射附件", percent: 99 });
     await saveMapping(mapping, source.libraryID);
+    await finishJob(jobDirectory, mapping.completion ?? "complete");
+    jobDirectory = undefined;
     if (result.completion === "partial") {
       const message =
         (result.warning || "部分内容未能完成翻译") +
@@ -527,6 +532,8 @@ async function translateAttachment(
     progress.startCloseTimer(16000);
     throw error;
   } finally {
+    if (jobDirectory)
+      await finishJob(jobDirectory, cancelRequested ? "cancelled" : "failed");
     activeBackend = undefined;
     workerRunning = false;
     showCancellationMessage = undefined;

@@ -35,3 +35,7 @@ pref-save-logs = Save logs in the plugin folder (takes effect immediately)
 pref-save-logs-note = Off by default. Saves daily plugin, backend installation and translation status logs under paralens/logs in the Zotero profile; API keys and document text are excluded. Turning this off stops writing and retains existing logs.
 
 pref-backend-check = Check backend
+
+pref-clean-jobs = Clean up temporary files
+pref-open-jobs = Open job folder
+pref-clean-jobs-note = Job copies are removed after both attachments are verified. Failed job files and partial job diagnostics are kept for 7 days. Manual cleanup removes them early and checks older jobs. Unverified translations are kept.

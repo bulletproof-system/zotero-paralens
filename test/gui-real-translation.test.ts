@@ -59,6 +59,9 @@ describe("authorized real API PDF translation", function () {
     const win = Zotero.getMainWindow() as Window;
     const originalConfirm = win.confirm;
     const originalAlert = win.alert;
+    const originalImport = Zotero.Attachments.importFromFile;
+    let quality:
+      { checked: number; repaired: number; remaining: number } | undefined;
     let succeeded = false;
     try {
       setPref("provider", "custom");
@@ -123,6 +126,23 @@ describe("authorized real API PDF translation", function () {
       assert.isNotNull(menu);
       const event = win.document.createEvent("Event");
       event.initEvent("command", true, false);
+      if (complex) {
+        // Read diagnostics while the worker output is still staged for import.
+        Zotero.Attachments.importFromFile = async function (options) {
+          if (
+            typeof options.file === "string" &&
+            PathUtils.filename(options.file) === "translated.pdf"
+          ) {
+            quality = (await IOUtils.readJSON(
+              PathUtils.join(
+                PathUtils.parent(options.file)!,
+                "translation-quality.json",
+              ),
+            )) as typeof quality;
+          }
+          return originalImport.call(Zotero.Attachments, options);
+        };
+      }
       menu!.dispatchEvent(event);
       checkpoint("context menu dispatched");
       let mapping;
@@ -178,11 +198,15 @@ describe("authorized real API PDF translation", function () {
       checkpoint("translation returned");
       if (complex) {
         const jobs = PathUtils.join(PathUtils.profileDir, "paralens-jobs");
-        const children = await IOUtils.getChildren(jobs);
-        assert.lengthOf(children, 1);
-        const quality = (await IOUtils.readJSON(
-          PathUtils.join(children[0], "translation-quality.json"),
-        )) as { checked: number; repaired: number; remaining: number };
+        for (
+          let i = 0;
+          i < 100 && (await IOUtils.getChildren(jobs)).length;
+          i++
+        )
+          await Zotero.Promise.delay(100);
+        assert.isEmpty(await IOUtils.getChildren(jobs));
+        if (!quality)
+          throw new Error("Translation quality diagnostics missing");
         assert.isAbove(quality.checked, 0);
         assert.equal(
           quality.remaining,
@@ -305,6 +329,7 @@ describe("authorized real API PDF translation", function () {
       );
       succeeded = true;
     } finally {
+      if (complex) Zotero.Attachments.importFromFile = originalImport;
       if (!succeeded) {
         const cancel = win.document.getElementById(
           "paralens-cancel-translation",

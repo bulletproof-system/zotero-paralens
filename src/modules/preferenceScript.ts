@@ -1,3 +1,5 @@
+import { cleanJobs, jobsRoot } from "../backend/jobCleanup";
+import { legacyImportVerifier } from "../mapping/store";
 import { translationPerformance } from "../backend/performance";
 import {
   executeBackendInstall,
@@ -114,6 +116,77 @@ export async function registerPrefsScripts(win: Window): Promise<void> {
   // The groupbox load event may occur again: do not bind duplicate listeners.
   if (select.dataset.paralensBound === "1") return;
   select.dataset.paralensBound = "1";
+  const cleanup = doc.getElementById(
+    "paralens-clean-jobs",
+  ) as HTMLButtonElement | null;
+  const cleanupStatus = doc.getElementById("paralens-clean-status");
+  if (cleanup && cleanupStatus) {
+    cleanup.addEventListener("click", async () => {
+      const tasks = translationQueue().snapshot();
+      if (tasks.some((task) => ["queued", "running"].includes(task.state))) {
+        report(
+          cleanupStatus,
+          msg(
+            "请等待翻译队列空闲后再清理。",
+            "Wait for the translation queue to become idle.",
+          ),
+        );
+        return;
+      }
+      if (
+        !win.confirm(
+          msg(
+            "立即删除失败任务的临时文件、诊断信息和已核实入库的作业副本？未确认入库的译文及 Zotero 附件不会删除。",
+            "Remove failed job files, diagnostics and verified imported copies now? Unverified translations and Zotero attachments will be kept.",
+          ),
+        )
+      )
+        return;
+      cleanup.disabled = true;
+      report(
+        cleanupStatus,
+        msg("正在核对附件并清理…", "Checking attachments and cleaning up…"),
+      );
+      try {
+        const { removed, skipped, failed } = await cleanJobs(
+          legacyImportVerifier(tasks),
+        );
+        report(
+          cleanupStatus,
+          msg(
+            `作业目录：已清理 ${removed}，保留 ${skipped}，失败 ${failed}。`,
+            `Job folders: ${removed} removed, ${skipped} kept, ${failed} failed.`,
+          ),
+        );
+      } catch {
+        report(
+          cleanupStatus,
+          msg(
+            "清理未完成，请稍后重试。",
+            "Cleanup unavailable. Please retry later.",
+          ),
+        );
+      } finally {
+        cleanup.disabled = false;
+      }
+    });
+    doc
+      .getElementById("paralens-open-jobs")
+      ?.addEventListener("click", async () => {
+        try {
+          if (!(await IOUtils.exists(jobsRoot()))) {
+            report(cleanupStatus, msg("尚无作业目录。", "No job folder yet."));
+            return;
+          }
+          Zotero.launchFile(jobsRoot());
+        } catch {
+          report(
+            cleanupStatus,
+            msg("无法打开作业目录。", "Cannot open the job folder."),
+          );
+        }
+      });
+  }
   for (const provider of PROVIDERS)
     select.appendItem(provider.name, provider.id);
   for (const backend of BACKENDS)

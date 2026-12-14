@@ -336,3 +336,24 @@ test("hiding a focused install button moves focus to an enabled selector", async
   ])
     assert.equal(fixtureUI.element(id).disabled, false);
 });
+
+test("manual cleanup waits for an idle queue and explicit confirmation", async () => {
+  const { state, element } = await fixture();
+  const button = element("paralens-clean-jobs");
+  const status = element("paralens-clean-status");
+  state.tasks = [{ state: "running" }];
+  button.click();
+  assert.match(status.textContent, /空闲/);
+  assert.equal(state.confirms.length, 0);
+  state.tasks = [];
+  state.allow = false;
+  button.click();
+  assert.equal(state.confirms.length, 1);
+  assert.equal(button.disabled, false);
+  state.allow = true;
+  global.PathUtils.profileDir = "/mock/profile";
+  global.IOUtils.exists = async () => false;
+  button.click();
+  await wait(() => !button.disabled);
+  assert.match(status.textContent, /已清理 0，保留 0，失败 0/);
+});

@@ -1,3 +1,4 @@
+import { cleanJobs } from "./backend/jobCleanup";
 import { log, flushLogs } from "./utils/log";
 import { installBundledBackend } from "./backend/install";
 import { inspectUV } from "./backend/uvRuntime";
@@ -73,6 +74,7 @@ async function onStartup(): Promise<void> {
   }
   // Missing uv must not prevent opening the preferences page or finish startup.
   addon.data.initialized = true;
+  void cleanJobs().catch(() => log("作业目录清理未完成，不影响插件启动"));
 }
 
 async function onMainWindowLoad(win: _ZoteroTypes.MainWindow): Promise<void> {

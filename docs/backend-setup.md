@@ -107,7 +107,9 @@ PDF 解析和排版在本机，待译文本发送给配置的服务。翻译和�
 
 安全分类包括 `translation_untranslated`、`translation_incomplete`、`translation_quality_failed`、`api_auth`、`api_rate_limit`、`mapping_failed` 等。`translation-quality.json` 记录计数，不存正文、提示词或 API 返回文本。
 
-失败或部分完成保留 `babeldoc-*`、`output-*` 目录及 `artifact-retention.json`。完整成功清理中间目录；清理失败记录安全的 `cleanup-warning.json`，不掩盖原结果。若未生成 PDF，只能保留已产生的中间文件。作业可能含私有文档，勿直接上传；磁盘空间由用户管理。
+worker 完整成功时清理 `babeldoc-*`、`output-*`，清理失败记录 `cleanup-warning.json`；失败和部分完成时保留工作文件。前端在译文 PDF 和映射附件均校验入库后清理作业目录，部分完成仅留诊断信息和 `paralens-cleanup.json`。主动取消在后端结束后清理。启动时重试已确认的清理，并移除满 7 天的部分完成诊断和未发布译文的失败作业。清理失败不改变翻译结果。
+
+「清理临时文件」需队列空闲并确认，可提前移除上述诊断与失败作业。对无前端清理标记的历史结果，只在队列记录、已存储的映射附件和译文 PDF 摘要匹配时删除。导入失败的译文、状态不明的目录和未知文件由用户核对；目录可能含私有文档，勿直接上传。
 
 ## 离线与模拟 API 测试
 

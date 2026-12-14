@@ -21,8 +21,7 @@ import { validateMapping } from "../mapping/validation";
 import { UnboundMappingV1 } from "../mapping/types";
 import { getPref } from "../utils/prefs";
 import { normalizeWorkerProgress } from "./progress";
-
-const root = () => PathUtils.join(PathUtils.profileDir, "paralens-jobs");
+import { jobsRoot as root } from "./jobCleanup";
 
 /** Job files live under the private Zotero profile, never in the PDF directory. */
 export async function createBabelDocJobDirectory(): Promise<string> {
