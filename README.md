@@ -1,197 +1,132 @@
-# ParaLens — Zotero PDF 全文翻译与双语对照
+<p align="center">
+  <img src="addon/content/icons/paralens-icon-96.png" width="96" height="96" alt="ParaLens" />
+</p>
 
-[![Zotero](https://img.shields.io/badge/Zotero-10-green?style=flat-square&logo=zotero&logoColor=CC2936)](https://www.zotero.org)
-[![Zotero Plugins grade](https://zoteroplugins.org/badge/zotero-paralens.svg)](https://zoteroplugins.org/p/zotero-paralens)
-[![开发状态](https://img.shields.io/badge/Status-Prototype-orange?style=flat-square)](#已知限制)
-[![使用 Zotero 插件模板](https://img.shields.io/badge/Using-Zotero%20Plugin%20Template-blue?style=flat-square&logo=github)](https://github.com/windingwind/zotero-plugin-template)
-![Downloads release](https://img.shields.io/github/downloads/bulletproof-system/zotero-paralens/total?color=yellow)
-[![许可证](https://img.shields.io/badge/License-AGPL--3.0--or--later-blue?style=flat-square)](LICENSE)
+<h1 align="center">ParaLens</h1>
 
-ParaLens 帮助你在 Zotero 中翻译整篇 PDF，并使用原生阅读器并排阅读原文和译文。悬停或点击段落，即可查看另一侧对应内容的高亮。
+<p align="center">在 Zotero 中翻译整篇 PDF，并排阅读原文与译文，悬停即可定位对应段落。</p>
 
-> [!IMPORTANT]
-> 当前为**技术原型**，已在 Windows / Zotero 10.0.3 的隔离环境中验证。Zotero 7–9 及其他平台尚未完成实机兼容性验收。翻译需要自行配置 API 服务，可能产生费用；译文和段落对应关系仍需人工核对。
+<p align="center">
+  <a href="https://github.com/bulletproof-system/zotero-paralens/releases/latest"><img src="https://img.shields.io/github/v/release/bulletproof-system/zotero-paralens?style=flat-square" alt="最新版本" /></a>
+  <a href="https://github.com/bulletproof-system/zotero-paralens/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/bulletproof-system/zotero-paralens/ci.yml?branch=main&amp;style=flat-square&amp;label=CI" alt="CI" /></a>
+  <a href="https://github.com/bulletproof-system/zotero-paralens/releases"><img src="https://img.shields.io/github/downloads/bulletproof-system/zotero-paralens/total?style=flat-square" alt="下载量" /></a>
+  <a href="https://zoteroplugins.org/p/zotero-paralens"><img src="https://zoteroplugins.org/badge/zotero-paralens.svg" alt="Zotero Plugins grade" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--or--later-blue?style=flat-square" alt="AGPL-3.0-or-later" /></a>
+</p>
 
-## 主要功能
+<p align="center">
+  <a href="https://github.com/bulletproof-system/zotero-paralens/releases/latest"><strong>下载插件</strong></a> ·
+  <a href="#快速开始">快速开始</a> ·
+  <a href="docs/backend-setup.md">配置指南</a> ·
+  <a href="https://github.com/bulletproof-system/zotero-paralens/issues">反馈问题</a>
+</p>
 
-- **PDF 全文翻译**：通过本机 BabelDOC 后端解析、翻译和排版，将译文作为新的 Zotero 附件导入，保留原文附件。
-- **原生双语阅读**：原文与译文使用两个原生阅读器窗口，自动左右并排，无须切换到自建阅读器。
-- **双向悬停与锁定**：悬停定位对应内容，点击锁定高亮；再次点击、按 `Esc` 或使用阅读器按钮解锁。
-- **图片区域对照**：支持通过实际字符核验的图内短文本，以及源／译 PDF 中可唯一匹配的栅格图片区域；文字优先于整图命中。
-- **批量任务队列**：多选 PDF 后统一确认费用、依次翻译；可查看进度、取消任务、重新开始，以及删除已失败或已取消的历史记录。
-- **双语控制侧边栏**：在阅读器右侧的 ParaLens 面板打开或停止对照、切换同步滚动、解除高亮锁定、重新并排窗口及查看任务队列；原文和译文均可操作。
-- **可选同步滚动**：默认关闭，可在侧边栏或阅读器浮动控件中开启；优先按可信映射定位，无映射区域使用页面比例作为近似定位。
-- **映射附件同步**：对照映射保存为 JSON 存储附件，可与原文、译文一起通过 Zotero 的正常文件同步迁移到其他设备。
-- **并发与限流配置**：可分别设置单份 PDF 的翻译并发数和每秒请求上限；不同 PDF 作业仍逐个处理。
+## 功能特色
 
-## 安装
+- **中英全文互译**：BabelDOC 在本机解析和排版 PDF。ParaLens 将译文保存为新的 Zotero 附件，保留原文和批注。
+- **双向段落对照**：在两个 Zotero 原生阅读器窗口中并排阅读。悬停原文或译文，另一侧自动定位并高亮对应段落，也可对照图内文字和能唯一匹配的栅格图片。
+- **批量翻译**：多选 PDF 后一次加入队列，按顺序处理。可分别设置翻译并发数和每秒请求上限。
+- **跨设备阅读**：通过 Zotero 文件同步保存原文、译文和段落映射，在另一台设备上继续对照阅读。
 
-当前以本地构建安装为主。构建需要 Node.js 22.13 或更高版本和 npm；翻译后端另外需要 uv，**仅安装 npm 并不能运行翻译后端**。
+## 快速开始
 
-### 1. 构建插件
+### 1. 安装插件
 
-在项目目录运行：
+从 [GitHub Releases](https://github.com/bulletproof-system/zotero-paralens/releases/latest) 下载 `zotero-paralens.xpi`。在 Zotero 中打开 **工具 → 插件**，点击齿轮菜单，选择 **从文件安装插件…**，然后选中下载的 XPI 文件。
 
-```bash
-npm install
-npm run build
-```
+推荐使用 Zotero 10。已测试环境为 Windows / Zotero 10.0.3，详见[兼容性说明](docs/compatibility.md)。
 
-构建成功后，安装包位于：
+### 2. 配置翻译服务
 
-```text
-.scaffold/build/zotero-paralens.xpi
-```
+1. [安装 uv](https://docs.astral.sh/uv/getting-started/installation/)，在 Zotero 的 **设置 → ParaLens** 中点击 **重新检测 uv**。
+2. 选择 **BabelDOC**，点击 **安装后端**。uv 会下载 Python 环境和依赖，首次翻译时后端还可能下载布局模型和字体。
+3. 选择翻译 API，填写 **API Key** 和 **模型 ID**。插件内置 OpenAI、DeepSeek、OpenRouter、OpenCode Zen 和 OpenCode Go，也支持兼容 OpenAI Chat Completions 的自定义服务（如 LiteLLM）。
+4. 选择原文和译文语言，点击 **保存设置**。默认从英文翻译为简体中文。
 
-### 2. 在 Zotero 中安装
+使用自定义服务时，**API Base URL** 填写基础地址，例如 `https://api.example.com/v1`。远程服务使用 HTTPS，本机回环地址也支持 HTTP。
 
-1. 打开 Zotero 的插件管理器。
-2. 点击齿轮菜单，选择「从文件安装插件…」。
-3. 选择构建生成的 `zotero-paralens.xpi`。
-4. 按 Zotero 提示完成安装并重启。
+### 3. 翻译第一篇文献
 
-> 仓库和插件标识配置见 `package.json`，安装包名及更新 URL 模板见 `zotero-plugin.config.ts`。更新链接是否可用取决于对应 Release 资源，开发构建不等同于正式发布。
+选中一份带有文本层的 PDF，右键选择 **ParaLens：翻译 PDF**，确认后开始翻译。单篇翻译完成后，ParaLens 会导入译文 PDF 和段落映射 JSON，并打开双语对照。下次阅读时，右键原文附件，选择 **ParaLens：打开双语对照**。
 
-## 使用说明
+也可以直接选中只含一份 PDF 的文献条目。条目下有多个 PDF 时，请选中要翻译的附件。如果无法用鼠标选中文字，请先用 OCR 工具为扫描件添加文本层。
 
-### 配置
+## 双语阅读
 
-1. 打开 Zotero 设置中的 **ParaLens** 页面。
-2. 检测本机 uv；若未安装，请先按照 [uv 官方安装说明](https://docs.astral.sh/uv/getting-started/installation/) 安装。自动检测失败时，可填写 uv 可执行文件的绝对路径后重新检测。
-3. 选择翻译后端。**目前只有 BabelDOC 可用**；后端尚未安装时，点击「安装后端」。首次安装需要下载 Python 环境和依赖，首次翻译还可能下载布局模型等资源。 后端加载失败时可点击「重新安装后端」，确认后重新部署脚本并重新安装依赖；保留密钥、附件和已有作业产物。
-4. 选择 API 提供商，填写 API Key 和该账户可用的模型 ID。
-5. 使用自定义接口时，填写 HTTPS 的 API Base URL。接口需兼容 Chat Completions；不要把完整的请求地址当作 Base URL。本机回环服务可使用 HTTP。
-6. 选择原文和译文语言，按需调整性能参数，然后保存。
+| 操作         | 方法                                                      |
+| ------------ | --------------------------------------------------------- |
+| 定位对应段落 | 在原文或译文中悬停，另一侧会滚动到匹配位置并高亮          |
+| 锁定高亮     | 点击段落，移开鼠标后高亮仍会保留；再次点击或按 `Esc` 解锁 |
+| 同步滚动     | 在右侧 ParaLens 面板或阅读器浮动控件中开启，默认关闭      |
+| 恢复窗口布局 | 在任一侧的 ParaLens 面板中点击 **重新并排窗口**           |
+| 独立阅读     | 点击 **停止双语对照**，两个 PDF 窗口都会保留              |
 
-| 设置项               | 说明                                                                                                           |
-| -------------------- | -------------------------------------------------------------------------------------------------------------- |
-| 后端                 | 当前支持 BabelDOC 0.8.1                                                                                        |
-| API 提供商           | 提供 OpenAI、OpenRouter、DeepSeek、OpenCode Zen／Go 和自定义兼容接口配置入口；模型是否可用取决于服务与账户权限 |
-| API Key              | 保存在 Zotero 的凭据管理器中，不写入普通插件偏好设置                                                           |
-| 模型                 | 填写所选服务支持、且账户有权限调用的模型 ID                                                                    |
-| 自定义 Base URL      | 填写接口基础地址，而非带有密钥、查询参数或完整请求路径的地址                                                   |
-| 翻译语言             | 当前提供英文与简体中文选项，原文与译文语言不能相同                                                             |
-| 翻译并发数           | 默认 **4**，可设置 **1–16**；作用于单份 PDF 内的 API 请求                                                      |
-| 每秒请求上限         | 默认 **2**，可设置 **1–10**；正文、补译和重试共享请求上限                                                      |
-| 自动补译疑似漏译段落 | 默认**关闭**：只检查漏译，不发起额外补译请求；开启后可能增加 API 费用，只影响新入队任务                        |
+同步滚动优先按对应段落定位。遇到没有匹配段落的区域，阅读器会按页面比例滚动。
 
-> [!NOTE]
-> 性能参数在任务入队时保存，只影响新入队任务。遇到限流或配额不足时，请降低并发数和请求上限。并发并不代表固定倍速，模型响应、PDF 解析、排版和映射生成都会影响耗时。
+## 翻译任务
 
-### 翻译 PDF
+右键选择 **ParaLens：翻译任务队列**，或从阅读器右侧面板打开队列，查看进度和处理结果。
 
-1. 在 Zotero 中选择 PDF 附件，或仅含一个 PDF 附件的文献条目。
-2. 右键选择 **「ParaLens：翻译 PDF」**。
-3. 确认可能产生的 API 费用，将任务加入队列。
-4. 翻译完成后，插件导入译文和映射附件，并打开双语阅读窗口。
+- **取消**：可以取消排队中或正在翻译的任务。已发送的 API 请求仍可能计费。
+- **重新开始**：沿用原任务的设置，从头翻译并再次调用 API。重启 Zotero 后，中断的任务由你手动重新开始。
+- **部分完成**：点击 **打开保留译文** 查看已生成的 PDF。可对照的段落仍支持高亮，已有的完整译文仍是默认对照。
+- **删除任务**：移除失败或已取消的队列记录，保留 Zotero 附件。
 
-多选 PDF 可批量入队。文献条目存在多个 PDF 时，请明确选择要翻译的附件。
+### 性能与补译
 
-### 双语阅读
+以下选项位于 **设置 → ParaLens**，保存后对新加入队列的任务生效。
 
-- **悬停**：在任意一侧的可信映射区域悬停，另一侧高亮对应内容并定位。
-- **锁定**：点击锁定高亮，移开指针后仍保留；再次点击、按 `Esc` 或点击解锁按钮取消锁定。
-- **同步滚动**：通过阅读器浮动控件开启或关闭，默认关闭。
-- **再次打开**：选中原文 PDF，右键选择 **「ParaLens：打开双语对照」**。
+| 设置                 | 默认值 | 说明                                                              |
+| -------------------- | ------ | ----------------------------------------------------------------- |
+| 翻译并发数           | 4      | 单份 PDF 内同时进行的翻译请求数，范围 1–16                        |
+| 每秒最多发起请求数   | 2      | 每秒启动的请求数上限，范围 1–10；遇到限流时可调低                 |
+| 自动补译疑似漏译段落 | 关闭   | 英译中时默认只检查漏译。开启后每段最多补译两次，会增加 API 调用量 |
 
-在其他设备阅读时，请先同步并下载**原文 PDF、译文 PDF 和映射 JSON 附件**，缺少其中任意一项都可能无法打开完整对照。
+## 隐私与存储
 
-### 管理任务
+PDF 解析和排版在本机完成，待译文本会发送到你选择的 API 服务，费用按服务商的计费规则计算。API Key 由 Zotero 凭据管理器保存在本机。启用 Zotero 文件同步后，译文和映射附件会上传到你配置的存储服务。
 
-右键选择 **「ParaLens：翻译任务队列」**，查看状态、进度和错误提示。
+### 临时文件清理
 
-- 可取消排队任务，也可取消正在翻译的任务。
-- 已失败或已取消的记录可点击「删除任务」移除；只删除队列记录，不会删除 PDF、映射附件或本机作业产物，也不会调用 API。
-- 已结束或中断的任务可按界面提示重新开始；旧任务记录会被新任务替换，不会留下两条记录。该操作会从头翻译，可能再次计费，但不会删除已有译文附件或本机作业产物。
-- 默认只检查疑似漏译，不自动补译，也不为此发起额外 API 请求；发现疑似漏译时继续尝试排版并保留部分译文。该检查是启发式检测，不保证语义正确性。
-- 如需自动补译，可在设置中手动开启，只影响之后新入队的任务；重新开始沿用原任务选项。开启后显示当前段落与尝试次数，每段最多尝试两次，补译 API 请求设置 60 秒超时；遇到 API 故障不进行长时间循环重试。已完成的译文不会被不合格的补译结果覆盖。
-- 部分段落翻译失败、漏译检查／补译异常或段落映射失败时，只要能生成并通过校验的 PDF，就会保留为译文附件，任务显示「部分完成（译文已保留）」。部分译文同时保存独立的段落映射 JSON 附件；点击「打开保留译文」时，有可信段落映射则打开对应双语对照，否则直接阅读译文 PDF。部分结果仍需人工核对，不会覆盖已有完整默认对照。
-- 若失败发生在 PDF 生成之前，则只能保留已生成的中间产物，不能保证有可打开的译文。损坏或校验失败的文件不会作为译文附件导入。
-- 重启 Zotero 后，未完成任务不会自动继续发起计费请求。
+从当前源码构建的插件会自动清理 Zotero 配置目录下的 `paralens-jobs`。译文 PDF 和映射附件导入并通过校验后，插件会删除临时副本。部分完成的任务仅保留诊断信息，取消的任务在后端退出后清理。每次启动时，插件会清理已满 7 天的诊断信息和未生成译文的失败任务文件。
 
-> [!WARNING]
-> 取消不能撤回已发送的 API 请求，当前请求仍可能计费。请勿将「取消任务」理解为服务端已停止处理或费用已经退回。
+要释放历史任务占用的空间，请在队列空闲时点击 **设置 → ParaLens → 清理临时文件**。插件会核对历史译文及映射附件，保留未确认入库的译文和状态不明的作业。点击 **打开作业目录** 可查看保留的文件。清理操作不影响 Zotero 附件和队列记录。
 
-## 跨机器排查
+## 常见问题
 
-- 每台机器都需要单独安装 uv、在 ParaLens 设置中安装后端并保存 API Key；Zotero 附件同步不包含 Python 环境、模型缓存和密钥。不要复制另一台机器的 `.venv`。
-- 翻译前检查 BabelDOC 版本及实际模块导入；版本正确但原生依赖无法加载时，会在确认费用前阻止启动。请检查系统运行库、安全软件和设置中的后端日志。
-- macOS 图形界面的 PATH 可能与终端不同；自动检测包含 Homebrew 常见位置。仍未找到 uv 时，请在设置中填写其绝对路径。
-- 首次加载布局模型和字体可能联网；已缓存资源的机器可运行，不代表新机器已具备相同缓存。请核对网络、代理和资源下载权限。API 连接与资源下载是不同步骤。
-- 打开已有对照不需要 API Key 或本机翻译后端，但原文、译文及映射 JSON 附件必须全部下载。内容摘要不匹配时不会强行套用映射。
-- 仍失败时，提供两台机器的操作系统、Zotero／插件版本、失败阶段和脱敏错误码。不要提供 API Key、配置文件或含正文的作业目录。
+**Zotero 检测不到 uv，怎么办？**
 
-## 隐私与数据处理
+在终端运行 `where.exe uv`（Windows）或 `which uv`（macOS / Linux），将可执行文件的绝对路径填入 **uv 路径**，再点击 **重新检测 uv**。
 
-- **本机处理不等于文本不出设备**：PDF 解析和排版在本机进行，待译文本会发送到你配置的 API 服务。翻译含敏感信息或未公开内容的文档前，请确认有权使用该服务，并了解其数据处理规则。
-- **凭据与临时配置**：API Key 由 Zotero 凭据管理器保存。启动作业时会写入一次性临时配置，worker 读取后删除；不会作为映射附件同步，也不应提交到 Git。
-- **同步范围**：译文和映射作为 Zotero 存储附件保存。启用文件同步后，附件会按你的 Zotero 同步配置上传到相应存储；映射包含文件摘要和几何信息，请将其视为文档相关数据。
-- **作业产物保留**：失败或部分完成作业的工作文件与输出保留在 Zotero profile 的 `paralens-jobs/job-*` 目录中，重新开始不会自动清理。这些文件可能包含原文、译文和段落文本，请勿直接公开；长期使用会增加磁盘占用，确认附件已保留后可在没有正在运行的任务时清理对应作业目录。
-- **测试数据**：仓库仅保留合成 PDF、合成映射及测试代码。真实文档、凭据副本、测试日志和诊断产物不应进入版本控制。
-- **反馈前脱敏**：不要在 Issue、截图或日志中暴露 API Key、真实接口凭据、个人路径、未公开文档正文，以及 Zotero 数据库或凭据文件。优先提供可公开的最小合成样本。
-- **发布前检查历史**：`.gitignore` 不会删除已提交内容；Git 作者邮箱等元数据也会随历史公开。建议使用 GitHub 提供的 noreply 邮箱。发现真实密钥泄漏时，需先撤销／轮换密钥，再处理历史记录。
+**后端加载失败，怎么办？**
 
-## 已知限制
+在设置中点击 **检测后端**。如果依赖加载失败，等翻译队列空闲后点击 **重新安装后端**。更多排查步骤见[后端安装与 API 配置](docs/backend-setup.md)。
 
-- 尚不支持 OCR；扫描件或没有可用文本层的 PDF 不属于当前完整支持范围。
-- 当前使用段落级映射，不提供句子级对齐。
-- 图片高亮只覆盖可核验的文字和可唯一匹配的栅格区域；重复图片、内容改变的栅格、未匹配矢量图及歧义位置不强行配对。
-- 高亮成功不等于译文语义正确；专业术语、公式、参考文献和复杂版式仍需人工核对。
-- 旧译文和旧映射不会自动升级；重新翻译会生成新版映射，单独重建映射不能修复译文内容。
-- 不提供断点续译；重新开始任务会从头处理。
-- 原生阅读器适配使用了 Zotero / PDF.js 的内部接口，其他版本和平台仍需分别验证。
+**换电脑后需要重新翻译吗？**
 
-## 开发与验证
+无需重新翻译。安装 ParaLens，等待 Zotero 下载原文 PDF、译文 PDF 和映射 JSON，再打开双语对照。只有在新设备上发起翻译时，才需要安装 uv、配置后端和 API Key。
 
-常规构建和单元测试（Python 命令要求已显式安装后端依赖）：
+## 开发与贡献
+
+构建插件需要 Node.js 22.13 或更高版本及 npm。在仓库根目录运行：
 
 ```bash
+npm ci
 npm run build
 npm run test:unit
-uv run --project backend --no-sync --offline python -m unittest discover -s backend/tests -v
+npm run lint:check
 ```
 
-GUI 验证使用专用隔离环境。将 `PARALENS_TEST_VENV` 指向已安装 BabelDOC 的 `.venv` 后运行：
+安装包输出到 `.scaffold/build/zotero-paralens.xpi`。Python 后端使用 uv 和 Python 3.12，环境配置与测试命令见[开发指南](doc/development.md)。
 
-```bash
-npm run test:gui:isolated
-```
+- [项目架构](docs/project-architecture.md) · [双语阅读器](docs/native-reader-architecture.md) · [Python 后端](backend/README.md) · [测试样本](fixtures/README.md)
+- 通过 [Issues](https://github.com/bulletproof-system/zotero-paralens/issues) 报告问题或提出建议。报告问题时请附操作系统、Zotero 和插件版本、复现步骤及脱敏后的错误信息。
+- 欢迎提交 [Pull Request](https://github.com/bulletproof-system/zotero-paralens/pulls)。请说明改动目的、使用场景和测试结果。
 
-默认隔离 GUI 测试使用本机模拟 API，不读取现有 Zotero profile 的密钥；真实 API 验收需显式启用、提供授权配置，并承担可能产生的费用。
+## 致谢
 
-测试覆盖配置与凭据边界、串行队列、取消／删除／重新开始、漏译检查与可选补译、部分产物保留、映射几何及原生 Reader 交互。测试结果以实际输出为准，不承诺固定耗时、文档覆盖率或真实翻译质量。
+感谢 [Zotero](https://www.zotero.org/)、[BabelDOC](https://github.com/funstory-ai/BabelDOC)、[Zotero Plugin Template](https://github.com/windingwind/zotero-plugin-template) 和 [Zotero Plugin Toolkit](https://github.com/windingwind/zotero-plugin-toolkit) 的开发者与贡献者。
 
-项目文档：
+## 许可证
 
-- [后端安装与 API 配置](docs/backend-setup.md)
-- [项目架构](docs/project-architecture.md)
-- [原生双语阅读器架构](docs/native-reader-architecture.md)
-- [兼容性与支持边界](docs/compatibility.md)
-- [测试样本说明](fixtures/README.md)
-- [开发指南](doc/development.md)
-- [文档与注释硬规则](AGENT.md)
-
-## 感谢
-
-本项目基于以下开源项目实现：
-
-- [Zotero Plugin Template](https://github.com/windingwind/zotero-plugin-template)：Zotero 插件模板。
-- [BabelDOC](https://github.com/funstory-ai/BabelDOC)：PDF 翻译与排版后端。
-- [Zotero](https://www.zotero.org)：文献管理与原生 PDF 阅读器。
-
-## 反馈与参与
-
-欢迎通过 [Issues](https://github.com/bulletproof-system/zotero-paralens/issues) 反馈问题或提交改进建议。请提供 Zotero 版本、操作系统、插件版本、错误阶段及可公开的复现步骤，并对文档、凭据和日志进行脱敏。
-
-## 许可证与免责声明
-
-本项目采用 [AGPL-3.0-or-later](LICENSE) 许可证，保留原模板及相关开源项目的许可声明。
-第三方权利和分发方式见 [第三方许可声明](THIRD_PARTY_NOTICES.md)，
-对应版本源码获取与构建方法见 [源码分发说明](docs/source-distribution.md)。
-XPI 内附完整许可文本；插件设置提供离线许可证查看和版本源码入口。
-
-BabelDOC 0.8.1 由用户明确安装，采用其上游 AGPL 声明；toolkit 的 MIT 许可声明
-随插件保留。Python 间接依赖、模型和字体尚未完成全面授权审查，不应将这些材料
-理解为整个依赖链已经获得无条件使用或再分发许可。
-
-插件按现状提供，不提供任何保证。翻译结果、段落映射、第三方 API 可用性与费用均需自行评估；请保留原文并人工核对重要内容。
+ParaLens 采用 [AGPL-3.0-or-later](LICENSE) 许可证。详见[第三方许可声明](THIRD_PARTY_NOTICES.md)和[源码分发说明](docs/source-distribution.md)。
